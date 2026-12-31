@@ -136,6 +136,8 @@ public sealed class ClaudeProviderTests
     {
         public Task<string> ReadTrackDevicesAsync(string id, int? d, string? q, CancellationToken ct) => Task.FromResult($"okundu {id}");
         public Task<string> ReadArrangementAsync(IReadOnlyList<string> ids, CancellationToken ct) => Task.FromResult("klipler");
+        public Task<string> LiveReadAsync(string tool, string arguments, CancellationToken ct) => tool == "get_clip_notes" ? Task.FromResult("nota " + arguments) : throw new InvalidOperationException("okuyan araç değil");
+        public Task<string> CheckActionsAsync(IReadOnlyList<DraftAction> a, CancellationToken ct) => Task.FromResult($"denetlendi {a.Single().Tool} {a.Single().Arguments["track_index"]}");
     }
 
     [Fact]
@@ -156,7 +158,7 @@ public sealed class ClaudeProviderTests
         Assert.Equal("json_schema", (string?)b["output_config"]!["format"]!["type"]);
         Assert.Null(b["temperature"]);
         Assert.Null(b["tool_choice"]);
-        Assert.Equal(["read_track_devices", "read_arrangement"], b["tools"]!.AsArray().Select(t => (string)t!["name"]!));
+        Assert.Equal(["read_track_devices", "read_arrangement", "live_tools", "live_read", "live_devices", "check_actions"], b["tools"]!.AsArray().Select(t => (string)t!["name"]!));
         Assert.DoesNotContain("test-anahtari", b.ToJsonString());
     }
 
@@ -169,6 +171,35 @@ public sealed class ClaudeProviderTests
         Assert.Equal(("read_track_devices", "okundu t1"), (reads.Single().Tool, reads.Single().Result));
         Assert.Contains("okundu t1", h.Seen[1].Body["messages"]!.ToJsonString());
         Assert.Equal(3, h.Seen[1].Body["messages"]!.AsArray().Count);
+    }
+
+    [Fact]
+    public async Task Eylem_plani_okunur_denetlenir_ve_ayristirilir()
+    {
+        static JsonObject Call(string name, JsonObject input) => new() { ["type"] = "tool_use", ["name"] = name, ["input"] = input };
+        var action = new JsonObject { ["tool"] = "delete_track", ["arguments"] = """{"track_index":2}""", ["summary"] = "Boş kanalı siler" };
+        var answer = (JsonObject)JsonNode.Parse(Good)!;
+        answer["options"] = new JsonArray(new JsonObject
+        {
+            ["title"] = "Sil", ["goal"] = "h", ["section"] = "", ["basis"] = "b", ["basis_kind"] = "session_data", ["expected_effect"] = "e", ["risk"] = "r", ["verification"] = "v", ["advice"] = null,
+            ["source_ids"] = new JsonArray(), ["steps"] = new JsonArray(), ["actions"] = new JsonArray(action.DeepClone()),
+        });
+        var h = new Http(
+            Stream("tool_use", Call("live_read", new() { ["tool"] = "get_clip_notes", ["arguments"] = """{"track_index":1}""" })),
+            Stream("tool_use", Call("live_read", new() { ["tool"] = "delete_track", ["arguments"] = "{}" })),
+            Stream("tool_use", Call("check_actions", new() { ["actions"] = new JsonArray(action.DeepClone()).ToJsonString() })),
+            Stream("tool_use", Call("check_actions", new() { ["actions"] = "[bozuk" })),
+            Stream("end_turn", Text(answer.ToJsonString())));
+        var reads = new List<ToolRead>();
+        var r = await Make(h).SendAsync(Payload, new Tools(), new Sync<ToolRead>(reads.Add), default);
+        Assert.Equal(5, h.Seen.Count);
+        Assert.Contains("nota", h.Seen[1].Body["messages"]!.ToJsonString());
+        JsonObject LastResult(int i) => (JsonObject)h.Seen[i].Body["messages"]!.AsArray()[^1]!["content"]![0]!;
+        Assert.True((bool)LastResult(2)["is_error"]!);
+        Assert.Contains("denetlendi delete_track 2", LastResult(3).ToJsonString());
+        Assert.True((bool)LastResult(4)["is_error"]!);
+        var a = Assert.Single(Assert.Single(r.Options).Actions);
+        Assert.Equal(("delete_track", 2), (a.Tool, (int)a.Arguments["track_index"]!));
     }
 
     private sealed class Sync<T>(Action<T> a) : IProgress<T> { public void Report(T v) => a(v); }

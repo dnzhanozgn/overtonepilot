@@ -1,6 +1,6 @@
 <Window x:Class="Overtone.Pilot.App.Views.SettingsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s="clr-namespace:Overtone.Pilot.App.Services"
-        Title="{s:T ui.settings}" Width="560" Height="700" WindowStartupLocation="CenterOwner" Background="{StaticResource Bg}" Foreground="{StaticResource Text}" FontFamily="Segoe UI" FontSize="13" ShowInTaskbar="False">
-  <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20" Focusable="False">
+        Title="{s:T ui.settings}" Width="560" Height="520" WindowStartupLocation="CenterOwner" Background="{StaticResource Bg}" Foreground="{StaticResource Text}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" ShowInTaskbar="False">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="28,20" Focusable="False" s:Motion.Smooth="True">
     <StackPanel>
       <TextBlock Text="{s:T ui.key}" Style="{StaticResource Head}"/>
       <TextBlock Text="{s:T ui.keyHint}" Style="{StaticResource Small}" Margin="0,0,0,6"/>
@@ -12,7 +12,7 @@
       <TextBlock Text="{s:T ui.retention}" Style="{StaticResource Small}" Margin="0,4,0,8"/>
       <DockPanel Margin="0,0,0,8"><TextBlock Text="{s:T ui.effort}" Width="150" VerticalAlignment="Center"/><ComboBox ItemsSource="{Binding Efforts}" SelectedItem="{Binding Effort}" AutomationProperties.Name="{s:T ui.effort}"/></DockPanel>
       <CheckBox IsChecked="{Binding ConfirmCloudSummary}" Content="{s:T ui.confirmCloud}" Margin="0,0,0,18"/>
-      <TextBlock Text="{s:T ui.server}" Style="{StaticResource Head}"/>
+      <Expander Header="{s:T ui.server}"><StackPanel>
       <DockPanel><Button DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="{s:T ui.choose}" Command="{Binding PickServerCommand}" Margin="8,0,0,0" VerticalAlignment="Top"/><TextBlock Text="{Binding ServerPath}" Style="{StaticResource Small}" VerticalAlignment="Center"/></DockPanel>
       <TextBlock Text="{Binding ScriptText}" Style="{StaticResource Small}" Margin="0,8,0,18"/>
       <TextBlock Text="{s:T ui.features}" Style="{StaticResource Head}"/>
@@ -21,6 +21,7 @@
       </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
       <TextBlock Text="{s:T ui.dataFolder}" Style="{StaticResource Head}"/>
       <TextBox Text="{Binding DataPath, Mode=OneWay}" IsReadOnly="True"/>
+      </StackPanel></Expander>
     </StackPanel>
   </ScrollViewer>
 </Window>

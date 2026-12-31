@@ -6,10 +6,13 @@ namespace Overtone.Pilot.Core.Execution;
 /// <summary>Modelin veya kullanıcının ham isteği. Eski değer burada yoktur; onu her zaman uygulama okur.</summary>
 public sealed record DraftStep(string Kind, string TrackId, double? NewValue, string? NewDisplay, int? SendIndex = null, int? DeviceIndex = null, int? ParameterIndex = null, string? ParameterName = null);
 
-public sealed record DraftProposal(string Title, string Goal, string Section, string Basis, string BasisKind, string ExpectedEffect, string Risk, string Verification, string? Advice, IReadOnlyList<DraftStep> Steps, IReadOnlyList<string> SourceIds);
+public sealed record DraftProposal(string Title, string Goal, string Section, string Basis, string BasisKind, string ExpectedEffect, string Risk, string Verification, string? Advice, IReadOnlyList<DraftStep> Steps, IReadOnlyList<string> SourceIds)
+{
+    public IReadOnlyList<DraftAction> Actions { get; init; } = [];
+}
 
 /// <summary>Ham isteği şema, izin, kilit ve aralık denetiminden geçirip uygulanabilir adıma çevirir.</summary>
-public sealed class PlanBuilder(ILiveReader live, LockBook locks)
+public sealed class PlanBuilder(ILiveReader live, LockBook locks, ActionPlanner? actions = null)
 {
     private readonly TargetReader _reader = new(live);
 
@@ -18,8 +21,9 @@ public sealed class PlanBuilder(ILiveReader live, LockBook locks)
         var steps = new List<PlanStep>();
         var issues = new List<StepIssue>();
         PlanContext? context = null;
-        if (d.Steps.Count > 0 && !writesAllowed) issues.Add(new("", L.T("plan.readOnly")));
-        else if (d.Steps.Count > 0)
+        var tools = new List<ActionStep>();
+        if (d.Steps.Count + d.Actions.Count > 0 && !writesAllowed) issues.Add(new("", L.T("plan.readOnly")));
+        else if (d.Steps.Count + d.Actions.Count > 0)
         {
             var session = await live.GetSessionAsync(ct).ConfigureAwait(false);
             var snapshot = await live.GetSnapshotAsync(ct).ConfigureAwait(false);
@@ -31,8 +35,18 @@ public sealed class PlanBuilder(ILiveReader live, LockBook locks)
                 else if (steps.Any(x => SameTarget(x.Target, step!.Target))) issues.Add(new(step!.Target.Describe(), L.T("plan.duplicateTarget")));
                 else steps.Add(step!);
             }
+            if (d.Actions.Count > 0)
+            {
+                if (actions is null) issues.Add(new("", L.T("feature.noLive")));
+                else
+                {
+                    var (built, problems) = await actions.BuildAsync(d.Actions, session, snapshot, ct).ConfigureAwait(false);
+                    tools.AddRange(built);
+                    issues.AddRange(problems);
+                }
+            }
         }
-        return (new(Guid.NewGuid().ToString("N"), d.Title, d.Goal, d.Section, d.Basis, d.BasisKind, d.ExpectedEffect, d.Risk, d.Verification, d.Advice, steps, issues, d.SourceIds), context);
+        return (new(Guid.NewGuid().ToString("N"), d.Title, d.Goal, d.Section, d.Basis, d.BasisKind, d.ExpectedEffect, d.Risk, d.Verification, d.Advice, steps, issues, d.SourceIds) { Actions = tools }, context);
     }
 
     private static bool SameTarget(StepTarget a, StepTarget b) => (a.Kind, a.TrackId, a.SendIndex, a.DeviceIndex, a.ParameterIndex) == (b.Kind, b.TrackId, b.SendIndex, b.DeviceIndex, b.ParameterIndex);

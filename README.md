@@ -1,6 +1,6 @@
 # Overtone Pilot
 
-BeyondIQ Labs'in Overtone serisinden, Ableton Live 11 Suite için Windows x64 masaüstü miks, mastering ve aranjman asistanı. Pilot açık seti okur, ses dosyalarını ölçer, en fazla üç öneri sunar ve yalnız onayladığın adımı uygular.
+BeyondIQ Labs'in Overtone serisinden, Ableton Live 11 Suite için Windows x64 masaüstü miks, mastering ve aranjman asistanı. Pilot açık seti okur, ses dosyalarını ölçer, en fazla üç öneri sunar ve yalnız onayladığını uygular. Kanal, klip, nota, cihaz, otomasyon ve aranjman işlerini AbletonMCP araçlarıyla yapar.
 
 ## Çalıştırma
 
@@ -15,11 +15,20 @@ Live kapalıyken WAV açma, ölçüm ve A/B dinleme çalışır. Ölçüm için 
 
 ## Kullanım
 
+- **Hazır mesajlar:** Açılışta "Projeyi aranje et", "Mix'i incele" ve "Mastering chain kur" tek dokunuşla gider.
 - **Mesaj kutusu:** Ne duyduğunu ve neyin değişmesini istediğini yaz. "Projeye dokunma" gibi ifadeler o istekte yazmayı kapatır.
 - **＋ menüsü:** WAV aç, ekran karesi ekle, elle adım hazırla.
 - **Bölüm seç:** Locator, mevcut loop veya ölçü aralığı.
 - **☰ menüsü:** Kanallar (kilit ve arama), Ses (ölçüm ve A/B), Geçmiş (Koru, Geri al), Kaynaklar, Yalnız incele, Üstte tut, Ayarlar.
 - **Durdur:** Yeni yazmaları hemen keser.
+
+### Planlar
+
+Pilot büyük işlerde bütün adımları sırasıyla ve hedefiyle gösterir. **Planı uygula** dediğinde adımları tek tek yürütür, her adımdan önce seti yeniden denetler ve sonucu Live'dan okur. Bir adım kesinleşmezse kalanlar çalışmaz.
+
+- **Geri al**, Pilot'un eklediği kanal, cihaz ve klipleri kaldırır, değiştirdiği değerleri eski hâline getirir. Sonradan elle değiştirdiğin parçaya dokunmaz.
+- Silme, üstüne yazma ve otomasyon gibi geri alınamayan adımlar kartta yazar ve ayrıca onay ister.
+- Live'ın ayrıca okutmadığı sonuçlar "Live işlemi tamamladığını bildirdi" diye gösterilir.
 
 ### Claude anahtarı
 
@@ -29,7 +38,7 @@ Varsayılan model `claude-opus-5-6`. Bu model API hesabında 30 günlük veri sa
 
 ### Buluta ne gider
 
-Göndermeden önce özetin tamamını görürsün. İçinde mesajın, izinler, kanal adları ve değerleri, ölçümler, ilgili kısa pasajlar ve eklediysen tek ekran karesi bulunur. Model gerekirse cihaz parametrelerini ve Arrangement kliplerini okuyabilir; bu okumalar sohbette görünür. Ham ses, dosya yolları ve belgelerin tamamı bilgisayarında kalır.
+Göndermeden önce özetin tamamını görürsün. İçinde mesajın, izinler, kanal adları ve değerleri, ölçümler, ilgili kısa pasajlar ve eklediysen tek ekran karesi bulunur. Model gerekirse kanalları, cihazları, klipleri, notaları ve Live tarayıcısını okuyabilir; bu okumalar sohbette görünür. Tarayıcı adresleri ve dosya yolları numarayla değiştirilir. Ham ses, dosya yolları ve belgelerin tamamı bilgisayarında kalır.
 
 ## Güvenlik kuralları
 
@@ -38,11 +47,15 @@ Göndermeden önce özetin tamamını görürsün. İçinde mesajın, izinler, k
 - Kayıtlı cihaz otomasyonu olan parametreye yazılmaz. Mikser otomasyonu okunamadığında senden onay ister.
 - Zaman aşımında yazma tekrarlanmaz; önce Live'daki değer ve işlem kaydı okunur.
 - Geri al, yalnız Pilot'un yazdığı ve sonradan değişmemiş değerleri geri yükler. Live'ın Ctrl+Z'sini kullanmaz.
+- Kilitli kanala hiçbir plan dokunamaz. Grup kanalı silinmez ve çoğaltılmaz.
+- Toplu komut, genel geri alma ve seti kaydetme plana giremez.
 - Bölüm kaydı gerçek zamanlıdır ve ayrıca izin ister. Transport çalıyorsa veya bir kanalın kayıt kolu açıksa başlamaz.
 
 ## Live 11 sınırları
 
-- Adla cihaz ekleme Live 12.3 ister, bu yüzden kapalıdır.
+- Yerleşik cihazlar Live tarayıcısından yüklenir ve zincirin sonuna gelir. Cihaz taşıma ve rack zinciri ekleme Live 12.3 ister.
+- Dosyadan ses klibi oluşturma Live 12.0.5, Simpler sesini değiştirme 12.4 ister.
+- Klibin sıfırıncı vuruşuna otomasyon noktası yazılamaz.
 - Live 11 seti dışarıdan kaydettirmez. Kaydetmek için Live'da Ctrl+S kullan.
 - Fader dB karşılığı doğrulanamadığı için ses düzeyi 0–1 arasında ham değerle gösterilir ve dB ile değiştirilmez.
 
@@ -64,7 +77,7 @@ Betik testleri çalıştırır ve paketi `publish\win-x64` klasörüne üretir. 
 
 | Grup | Ne sınar | Nasıl çalışır |
 |---|---|---|
-| `Adaptor` | Yürütücü, bağlantı, kayıt, model katmanı, bilgi tabanı, kabul senaryoları | Bellekte çalışan sahte Live ve sahte HTTP |
+| `Adaptor` | Yürütücü, araç planları, bağlantı, kayıt, model katmanı, bilgi tabanı, kabul senaryoları | Bellekte çalışan sahte Live ve sahte HTTP |
 | `YerelWav` | Sessiz, mono, farklı seviyeli ve uzun dosya ölçümü | Kurulu sunucu, Live'a çağrı yok |
 | `GercekLive` | Açık setin salt okunur incelemesi | `OVERTONE_LIVE=1` |
 | `GercekEkran` | Test penceresinden tek kare ve tek tıklama | `OVERTONE_SCREEN=1`, kısa süre fareyi kullanır |

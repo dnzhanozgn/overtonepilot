@@ -21,6 +21,13 @@ public sealed class FakeDevice(string name, params FakeParameter[] parameters)
     public List<FakeParameter> Parameters = [.. parameters];
 }
 
+public sealed class FakeClip(string name, double length)
+{
+    public string Name = name;
+    public double Length = length;
+    public JsonArray Notes = [];
+}
+
 public sealed class FakeTrack(int id, string name, params FakeDevice[] devices)
 {
     public int Id = id;
@@ -30,6 +37,8 @@ public sealed class FakeTrack(int id, string name, params FakeDevice[] devices)
     public double[] Sends = [0.1];
     public List<FakeDevice> Devices = [.. devices];
     public List<(string Name, double Start, double End)> Clips = [];
+    public Dictionary<int, FakeClip> Slots = [];
+    public bool IsGroup;
 }
 
 /// <summary>Bir yazma çağrısının sonucunu bozar. Applied, hatanın yazmadan önce mi sonra mı geldiğini söyler.</summary>
@@ -48,6 +57,8 @@ public sealed class FakeLive : IToolClient
     public int? SavedLanes = 0;
     public List<string> Capabilities = ["stable_track_guards", "operation_receipts", "recording_sample_bounds", "confirmed_transport"];
     public List<FakeTrack> Tracks;
+    public FakeTrack Master = new(0, "Master");
+    private int _nextId = 100;
     public List<(string Name, double Time)> Locators = [];
     public List<(string Tool, JsonObject Args)> Calls = [];
     public Dictionary<string, string> Receipts = [];
@@ -77,10 +88,9 @@ public sealed class FakeLive : IToolClient
     public static string SourceDir([CallerFilePath] string p = "") => System.IO.Path.GetDirectoryName(p)!;
 
     public static Dictionary<string, ToolDefinition> Schemas() => JsonNode.Parse(File.ReadAllText(System.IO.Path.Combine(SourceDir(), "fixtures", "tools.json")))!.AsArray()
-        .ToDictionary(t => (string)t!["name"]!, t => new ToolDefinition((string)t!["name"]!, "", (JsonObject)t["inputSchema"]!.DeepClone(), false));
+        .ToDictionary(t => (string)t!["name"]!, t => new ToolDefinition((string)t!["name"]!, "", (JsonObject)t["inputSchema"]!.DeepClone(), (bool)t["readOnly"]!));
 
-    public static readonly string[] WriteTools = ["set_track_settings", "set_device_parameter", "record_section"];
-    public IEnumerable<(string Tool, JsonObject Args)> Writes => Calls.Where(c => WriteTools.Contains(c.Tool));
+    public IEnumerable<(string Tool, JsonObject Args)> Writes => Calls.Where(c => !Tools[c.Tool].ReadOnly);
 
     public Task<ToolResult> CallAsync(string tool, JsonObject args, TimeSpan timeout, CancellationToken ct)
     {
@@ -93,22 +103,65 @@ public sealed class FakeLive : IToolClient
         if (tool == "describe_capabilities") return Ok([]);
         if (!Reachable) return Fail(new("AbletonNotConnectedError", "Live'a ulaşılamadı", MayHaveApplied: false));
         if (tool == "record_section") return Ok(Record?.Invoke(args) ?? throw new InvalidOperationException("kayıt beklenmiyordu"));
-        if (tool is "set_track_settings" or "set_device_parameter")
+        if (!d.ReadOnly)
         {
             var f = OnWrite?.Invoke(tool, args);
             if (f is null || f.Applied) if (Write(tool, args) is { } error) return Fail(error);
             if (f?.Throw() is { } x) throw x;
             return f?.Error is { } e ? Fail(e) : Ok(new() { ["message"] = "ok" });
         }
-        return Ok(Read(tool, args));
+        try { return Ok(Read(tool, args)); }
+        catch (NoClip) { return Fail(new("AbletonCommandError", "No clip in slot", MayHaveApplied: false)); }
     }
 
+    private sealed class NoClip : Exception;
     private static Task<ToolResult> Ok(JsonObject o) => Task.FromResult(new ToolResult(o, null));
     private static Task<ToolResult> Fail(ToolError e) => Task.FromResult(new ToolResult([], e));
 
     private ToolError? Write(string tool, JsonObject a)
     {
-        var t = Tracks[(int)a["track_index"]!];
+        var t = On(a);
+        if (t != Master && (string?)a["expected_track_id"] is { } guard && guard != Id(t)) return new("AbletonCommandError", "Stale track reference", MayHaveApplied: false);
+        int S() => (int)a["clip_index"]!;
+        switch (tool)
+        {
+            case "create_track":
+                var made = new FakeTrack(_nextId++, (string?)a["name"] ?? "MIDI") { Volume = 0.85 };
+                var at = (int?)a["index"] ?? -1;
+                Tracks.Insert(at < 0 ? Tracks.Count : at, made);
+                return null;
+            case "delete_track": Tracks.Remove(t); return null;
+            case "delete_device": t.Devices.RemoveAt((int)a["device_index"]!); return null;
+            case "load_browser_item":
+                var name = Uri.UnescapeDataString(((string)a["uri"]!).Split(':', '#')[^1]);
+                t.Devices.Add(new(name, new FakeParameter("Device On", 1, 0, 1), new FakeParameter("Ceiling", 0, -24, 0, v => FormattableString.Invariant($"{v:0.00} dB"))));
+                return null;
+            case "write_clip_notation":
+                t.Slots[S()] = new("", LiveGateway.D(a["length"]) ?? 4) { Notes = [new JsonObject { ["pitch"] = 36, ["start_time"] = 0.0, ["duration"] = 0.25, ["velocity"] = 100 }] };
+                return null;
+            case "edit_notes":
+                if ((bool?)a["replace"] == true) t.Slots[S()].Notes = (JsonArray)a["add"]!.DeepClone();
+                else foreach (var n in (JsonArray)a["add"]!) t.Slots[S()].Notes.Add(n!.DeepClone());
+                return null;
+            case "delete_clip": t.Slots.Remove(S()); return null;
+            case "duplicate_to_arrangement":
+                var c = t.Slots[S()];
+                var start = N(a["destination_time"]);
+                t.Clips.RemoveAll(x => x.Start < start + c.Length && x.End > start);
+                t.Clips.Add((c.Name, start, start + c.Length));
+                return null;
+            case "delete_arrangement_clip": t.Clips.RemoveAt((int)a["arrangement_clip_index"]!); return null;
+            case "set_session_settings": if (a["tempo"] is { } bpm) Tempo = N(bpm); return null;
+            case "set_track_settings" or "set_device_parameter": break;
+            default: throw new InvalidOperationException(tool);
+        }
+        if (a["values"] is JsonObject values)
+        {
+            var ps = t.Devices[(int)a["device_index"]!].Parameters;
+            foreach (var (k, want) in values)
+                (ps.FirstOrDefault(x => x.Name == k) ?? ps[int.Parse(k)]).Value = want!.GetValueKind() == System.Text.Json.JsonValueKind.String ? DisplayValue.Parse((string)want!)!.Value.Value : N(want);
+            return null;
+        }
         if (tool == "set_device_parameter")
         {
             var p = t.Devices[(int)a["device_index"]!].Parameters[(int)a["parameter"]!];
@@ -116,6 +169,7 @@ public sealed class FakeLive : IToolClient
             return null;
         }
         if ((string?)a["expected_track_id"] is { } id && id != Id(t)) return new("AbletonCommandError", "Stale track reference", MayHaveApplied: false);
+        if (a["name"] is { } label) t.Name = (string)label!;
         if (a["volume"] is { } v) t.Volume = N(v);
         if (a["pan"] is { } q) t.Pan = N(q);
         if (a["mute"] is { } m) t.Mute = (bool)m;
@@ -126,9 +180,13 @@ public sealed class FakeLive : IToolClient
     private static double N(JsonNode? n) => LiveGateway.D(n)!.Value;
     public string Id(FakeTrack t) => $"{Scope}:{t.Id}";
 
+    private FakeTrack On(JsonObject a) => (string?)a["track_type"] != "master" && a["track_index"] is { } i ? Tracks[(int)i!] : Master;
+
     private JsonObject Read(string tool, JsonObject a)
     {
-        FakeTrack Track() => Tracks[(int)a["track_index"]!];
+        FakeTrack Track() => On(a);
+        FakeClip Clip() => Track().Slots.GetValueOrDefault((int)a["clip_index"]!) ?? throw new NoClip();
+        static JsonObject Item(string n, string path, string uri, bool load) => new() { ["name"] = n, ["path"] = path, ["uri"] = uri, ["is_loadable"] = load };
         switch (tool)
         {
             case "get_session_info" when a["operation_id"] is { } op:
@@ -156,7 +214,8 @@ public sealed class FakeLive : IToolClient
                 var x = Track();
                 return new()
                 {
-                    ["name"] = x.Name, ["volume"] = x.Volume, ["panning"] = x.Pan, ["mute"] = x.Mute, ["arm"] = x.Arm, ["is_frozen"] = x.Frozen, ["sends"] = new JsonArray([.. x.Sends.Select(s => (JsonNode)s)]),
+                    ["name"] = x.Name, ["volume"] = x.Volume, ["panning"] = x.Pan, ["mute"] = x.Mute, ["arm"] = x.Arm, ["is_frozen"] = x.Frozen, ["group"] = new JsonObject { ["is_foldable"] = x.IsGroup }, ["sends"] = new JsonArray([.. x.Sends.Select(s => (JsonNode)s)]),
+                    ["clip_slots"] = new JsonArray([.. x.Slots.Keys.Order().Select(k => new JsonObject { ["index"] = k })]),
                     ["devices"] = new JsonArray([.. x.Devices.Select((d, i) => new JsonObject { ["index"] = i, ["name"] = d.Name, ["class_name"] = d.Name, ["type"] = "audio_effect" })]),
                 };
             case "get_device_parameters":
@@ -170,6 +229,20 @@ public sealed class FakeLive : IToolClient
                         ["display"] = q.p.Show(q.p.Value), ["display_min"] = q.p.Show(q.p.Min), ["display_max"] = q.p.Show(q.p.Max),
                     })]),
                 };
+            case "get_clip_info":
+                var info = Clip();
+                return new() { ["name"] = info.Name, ["length"] = info.Length, ["is_midi_clip"] = true, ["loop_start"] = 0.0, ["loop_end"] = info.Length };
+            case "get_clip_notes": return new() { ["notes"] = Clip().Notes.DeepClone() };
+            case "browse_library":
+                JsonArray items = (string)a["path"]! switch
+                {
+                    "audio_effects" => [Item("Dynamics", "audio_effects/Dynamics", "query:AudioFx#Dynamics", false)],
+                    "audio_effects/Dynamics" => [Item("Limiter", "x", "query:AudioFx#Dynamics:Limiter", true), Item("Glue Compressor", "x", "query:AudioFx#Dynamics:Glue%20Compressor", true)],
+                    "instruments" => [Item("Drift", "x", "query:Synths#Drift", true)],
+                    _ => [],
+                };
+                return new() { ["items"] = items };
+            case "search_browser": return new() { ["matches"] = new JsonArray(new JsonObject { ["name"] = "Kit", ["uri"] = "userfolder:C%3A%5CUsers%5Cgizli#Kit.adg" }), ["path"] = @"C:\Users\gizli\Kit.adg" };
             case "get_arrangement_clips":
                 return new() { ["clips"] = new JsonArray([.. Track().Clips.Select(c => new JsonObject { ["name"] = c.Name, ["start_time"] = c.Start, ["end_time"] = c.End, ["is_midi_clip"] = false })]) };
             case "inspect_als":

@@ -12,6 +12,17 @@ public enum LocalCommand { None, Stop, Undo }
 /// <summary>Kullanıcı isteğini tur girdisine, model çıktısını denetlenmiş önerilere çevirir. Yazma yapmaz.</summary>
 public sealed class PilotAssistant(IModelProvider model, LockBook locks)
 {
+    private readonly HandleBook _handles = new();
+    private (LiveGateway Live, LiveReads Reads, ActionPlanner Planner)? _tools;
+
+    private (LiveGateway Live, LiveReads Reads, ActionPlanner Planner) ToolsFor(LiveGateway live)
+    {
+        if (_tools is { } t && ReferenceEquals(t.Live, live)) return t;
+        var devices = new DeviceCatalog(live);
+        var planner = new ActionPlanner(live, locks, _handles, devices);
+        return (_tools = (live, new(live, _handles, devices, planner), planner)).Value;
+    }
+
     /// <summary>"Dur" ve "geri al" modele gitmeden, anında işlenir.</summary>
     public static LocalCommand Command(string message)
     {
@@ -41,7 +52,7 @@ public sealed class PilotAssistant(IModelProvider model, LockBook locks)
     public async Task<TurnResult> AskAsync(TurnInput input, CloudPayload payload, LiveGateway? live, IReadOnlyList<FeatureState> features, IProgress<ToolRead>? sent, CancellationToken ct)
     {
         var resolution = input.Session is { } s && input.Section is null ? SectionResolver.Resolve(input.Message, s) : null;
-        var reply = await model.SendAsync(payload, new ReadTools(live), sent, ct).ConfigureAwait(false);
+        var reply = await model.SendAsync(payload, new ReadTools(live, live is null ? null : ToolsFor(live).Reads), sent, ct).ConfigureAwait(false);
         // Bölüm belirsizken gelen adımlar modelden bağımsız olarak düşer.
         var ambiguous = resolution?.Match == SectionMatch.Ambiguous;
         var writes = input.Mode == PilotMode.Plan && !ambiguous && live is not null && !ForbidsWriting(input.Message);
@@ -52,9 +63,9 @@ public sealed class PilotAssistant(IModelProvider model, LockBook locks)
             // Ölçüm yokken "ölçüme dayanıyor" etiketi kullanıcıya ulaşmaz.
             if (draft.BasisKind == "measurement" && input.Measurements.Count == 0) draft = draft with { BasisKind = "hypothesis" };
             if (draft.BasisKind == "source_quote" && draft.SourceIds.Count == 0) draft = draft with { BasisKind = "hypothesis" };
-            if (draft.Steps.Count > 0 && ambiguous) draft = draft with { Steps = [], Advice = draft.Advice ?? L.T("section.adviceOnly") };
-            if (live is null) { options.Add(new(Advice(draft with { Steps = [] }), null)); continue; }
-            var (p, context) = await new PlanBuilder(live, locks).BuildAsync(draft, writes, features, ct).ConfigureAwait(false);
+            if (draft.Steps.Count + draft.Actions.Count > 0 && ambiguous) draft = draft with { Steps = [], Actions = [], Advice = draft.Advice ?? L.T("section.adviceOnly") };
+            if (live is null) { options.Add(new(Advice(draft with { Steps = [], Actions = [] }), null)); continue; }
+            var (p, context) = await new PlanBuilder(live, locks, ToolsFor(live).Planner).BuildAsync(draft, writes, features, ct).ConfigureAwait(false);
             options.Add(new(p, context));
         }
         var question = reply.SectionQuestion ?? (ambiguous ? L.F("section.ambiguous", resolution!.Mentioned) : null);
@@ -65,8 +76,14 @@ public sealed class PilotAssistant(IModelProvider model, LockBook locks)
 
     private static Proposal Advice(DraftProposal d) => new(Guid.NewGuid().ToString("N"), d.Title, d.Goal, d.Section, d.Basis, d.BasisKind, d.ExpectedEffect, d.Risk, d.Verification, d.Advice, [], [], d.SourceIds);
 
-    private sealed class ReadTools(LiveGateway? live) : IModelReadTools
+    private sealed class ReadTools(LiveGateway? live, LiveReads? reads) : IModelReadTools
     {
+        private LiveReads Reads => reads ?? throw new InvalidOperationException(L.T("feature.noLive"));
+        public Task<string> CatalogAsync(IReadOnlyList<string> names, CancellationToken ct) => Reads.CatalogAsync(names, ct);
+        public Task<string> LiveReadAsync(string tool, string arguments, CancellationToken ct) => Reads.ReadAsync(tool, arguments, ct);
+        public Task<string> DevicesAsync(CancellationToken ct) => Reads.DevicesAsync(ct);
+        public Task<string> CheckActionsAsync(IReadOnlyList<DraftAction> actions, CancellationToken ct) => Reads.CheckAsync(actions, ct);
+
         private LiveGateway Live => live ?? throw new InvalidOperationException(L.T("feature.noLive"));
 
         public async Task<string> ReadTrackDevicesAsync(string trackId, int? deviceIndex, string? query, CancellationToken ct)

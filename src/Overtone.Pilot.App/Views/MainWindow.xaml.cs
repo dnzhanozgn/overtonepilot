@@ -3,8 +3,11 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Overtone.Pilot.App.Services;
 using Overtone.Pilot.App.ViewModels;
 using Overtone.Pilot.Core.Infrastructure;
 using Overtone.Pilot.Core.Live;
@@ -28,11 +31,13 @@ public partial class MainWindow : Window
         LoadBrand();
         vm.PropertyChanged += OnChanged;
         vm.Audio.PropertyChanged += OnChanged;
-        vm.Chat.CollectionChanged += (_, _) => Dispatcher.BeginInvoke(ChatScroll.ScrollToEnd, DispatcherPriority.Background);
+        vm.Chat.CollectionChanged += (_, _) => Dispatcher.BeginInvoke(() => Motion.ScrollTo(ChatScroll, double.MaxValue, 460), DispatcherPriority.Background);
         var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => { if (vm.Audio.IsPlaying) vm.Audio.Tick(); }, Dispatcher);
         timer.Start();
         Closing += OnClosing;
-        Loaded += (_, _) => Input.Focus();
+        // Sohbet camın altından akar; son öğe camın üstünde durur.
+        Dock.SizeChanged += (_, e) => (ChatItems.Margin, Welcome.Margin) = (new(24, 24, 24, e.NewSize.Height + 12), new(24, 24, 24, e.NewSize.Height));
+        Loaded += (_, _) => { Input.Focus(); Open(); };
         Refresh();
     }
 
@@ -61,12 +66,15 @@ public partial class MainWindow : Window
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(MainViewModel.Start) or nameof(MainViewModel.ManualKind) or nameof(AudioViewModel.IsPlaying) or nameof(AudioViewModel.PlaysB) or nameof(MainViewModel.LeftOpen) or nameof(MainViewModel.RightOpen)) { Refresh(); Arrange(); }
+        if (e.PropertyName is nameof(MainViewModel.IsBusy) or nameof(AudioViewModel.IsMeasuring)) ShowWork(_vm.IsBusy || _vm.Audio.IsMeasuring);
         if (e.PropertyName is nameof(MainViewModel.Section)) SectionBtn.IsChecked = false;
     }
 
     private void Refresh()
     {
-        PlayBtn.Content = L.T(_vm.Audio.IsPlaying ? "ui.pause" : "ui.play");
+        PlayIcon.Text = _vm.Audio.IsPlaying ? "\uE769" : "\uE768";
+        PlayBtn.ToolTip = L.T(_vm.Audio.IsPlaying ? "ui.pause" : "ui.play");
+        System.Windows.Automation.AutomationProperties.SetName(PlayBtn, (string)PlayBtn.ToolTip);
         SegA.IsChecked = !_vm.Audio.PlaysB;
         SegB.IsChecked = _vm.Audio.PlaysB;
         SecondWav.Visibility = _vm.Start == StartAction.OpenWav ? Visibility.Collapsed : Visibility.Visible;
@@ -76,18 +84,77 @@ public partial class MainWindow : Window
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e) => Arrange();
 
-    // Dar görünümde panel sohbetin üstünde açılır, genişte yanına yerleşir.
+    private readonly HashSet<FrameworkElement> _shown = [];
+
+    // Geniş pencerede sohbet panelin yanına çekilir, darda panel cam olarak sohbetin üstünde kalır.
     private void Arrange()
     {
         var compact = _vm.IsCompact = ActualWidth < CompactWidth;
         if (compact && _vm.LeftOpen && _vm.RightOpen) { _vm.LeftOpen = false; return; }
-        LeftCol.Width = new GridLength(!compact && _vm.LeftOpen ? 270 : 0);
-        RightCol.Width = new GridLength(!compact && _vm.RightOpen ? 340 : 0);
-        Grid.SetColumn(LeftPanel, compact ? 1 : 0);
-        Grid.SetColumn(RightPanel, compact ? 1 : 2);
-        LeftPanel.Width = RightPanel.Width = compact ? Math.Min(340, Math.Max(280, ActualWidth - 60)) : double.NaN;
-        LeftPanel.HorizontalAlignment = compact ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
-        RightPanel.HorizontalAlignment = compact ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
+        LeftPanel.Width = compact ? Math.Clamp(ActualWidth - 48, 0, 320) : 270;
+        RightPanel.Width = compact ? Math.Clamp(ActualWidth - 48, 0, 340) : 346;
+        ShowPanel(LeftPanel, _vm.LeftOpen, -28);
+        ShowPanel(RightPanel, _vm.RightOpen, 28);
+        var room = compact ? new Thickness() : new Thickness(_vm.LeftOpen ? 282 : 0, 0, _vm.RightOpen ? 358 : 0, 0);
+        Brand.Visibility = ActualWidth < 560 ? Visibility.Collapsed : Visibility.Visible;
+        if (room == _room) return;
+        _room = room;
+        Motion.Margin(Stage, room, 340);
+        Motion.Margin(Dock, room, 340);
+    }
+
+    private Thickness _room;
+
+    private void ShowPanel(FrameworkElement p, bool on, double from)
+    {
+        if (on == _shown.Contains(p)) return;
+        var move = (TranslateTransform)p.RenderTransform;
+        if (on)
+        {
+            _shown.Add(p);
+            if (p.Visibility != Visibility.Visible) p.Opacity = 0;
+            p.Visibility = Visibility.Visible;
+            Motion.Slide(move, from, 0, 340);
+            Motion.Fade(p, 1, 260);
+        }
+        else
+        {
+            _shown.Remove(p);
+            Motion.Slide(move, 0, from, 260);
+            Motion.Fade(p, 0, 200, () => { if (!_shown.Contains(p)) p.Visibility = Visibility.Collapsed; });
+        }
+    }
+
+    // Açılış: çizgi soldan çizilir, ışığı altına yayılır.
+    private void Open()
+    {
+        if (!Motion.Enabled) return;
+        LineScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(1100)) { EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseInOut }, FillBehavior = FillBehavior.Stop });
+        Glow.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Glow.Opacity, TimeSpan.FromMilliseconds(1500)) { EasingFunction = Motion.Out, FillBehavior = FillBehavior.Stop });
+    }
+
+    // Süren işlem: çizgiden ışık geçer, cam logo geçişiyle çevrelenir. Yalnız iş sürerken döner.
+    private void ShowWork(bool on)
+    {
+        Motion.Fade(Active, on ? 1 : 0, on ? 300 : 600);
+        Motion.Fade(Sweep, on ? 1 : 0, on ? 200 : 400, on ? null : () => SweepMove.BeginAnimation(TranslateTransform.XProperty, null));
+        if (!on || !Motion.Enabled) return;
+        SweepMove.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-Sweep.Width, ActualWidth, TimeSpan.FromMilliseconds(1700)) { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
+    }
+
+    private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void OnMaximize(object sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
+
+    private void OnStateChanged(object? sender, EventArgs e)
+    {
+        var max = WindowState == WindowState.Maximized;
+        // Ekranı kaplayan pencere, boyutlandırma payı kadar ekran dışına taşar.
+        Root.Margin = max ? new Thickness(SystemParameters.WindowResizeBorderThickness.Left + 4) : new Thickness();
+        MaxBtn.Content = max ? "\uE923" : "\uE922";
+        var name = L.T(max ? "ui.restore" : "ui.maximize");
+        MaxBtn.ToolTip = name;
+        System.Windows.Automation.AutomationProperties.SetName(MaxBtn, name);
     }
 
     private void OnMenu(object sender, RoutedEventArgs e)

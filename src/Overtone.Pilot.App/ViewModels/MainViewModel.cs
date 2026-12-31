@@ -23,14 +23,27 @@ public enum StartAction { Connect, Inspect, OpenWav }
 
 public sealed record AttachedFrame(CapturedWindow Window, ScreenFrame Frame, Func<int, int, byte[]> Mark);
 
-public sealed partial class HistoryItem(JournalEntry e) : ObservableObject
+public sealed class HistoryItem
 {
-    public JournalEntry Entry { get; } = e;
-    public string Target => Entry.Target.Describe();
-    public string Change => $"{PlanStep.Format(Entry.OldValue)}{(Entry.OldDisplay is { } o ? $" ({o})" : "")}  →  {Entry.RequestedDisplay ?? PlanStep.Format(Entry.RequestedValue ?? double.NaN)}";
-    public string Detail => $"{Entry.Time.LocalDateTime:g} · {Entry.Set.Name ?? L.T("status.unsavedSet")} · {L.T(Entry.Kept ? "journal.Kept" : "journal." + Entry.Status)}";
-    public string? Note => Entry.Note;
-    public bool CanUndo => Entry.CanUndo;
+    public HistoryItem(JournalEntry e)
+    {
+        (Id, Time, CanUndo, Note, Target) = (e.Id, e.Time, e.CanUndo, e.Note, e.Target.Describe());
+        Change = $"{PlanStep.Format(e.OldValue)}{(e.OldDisplay is { } o ? $" ({o})" : "")}  →  {e.RequestedDisplay ?? PlanStep.Format(e.RequestedValue ?? double.NaN)}";
+        Detail = Describe(e.Time, e.Set, e.Kept, e.Status);
+    }
+
+    /// <summary>Araç planının bir adımı. Adımlar birbirine dayandığı için geri alma plan kartından, bütün olarak yapılır.</summary>
+    public HistoryItem(ActionRecord r) => (Id, Time, Note, Target, Change, Detail) = (r.Id, r.Time, r.Note, r.Title, r.Detail, Describe(r.Time, r.Set, r.Kept, r.Status));
+
+    private static string Describe(DateTimeOffset t, SetIdentity s, bool kept, JournalStatus x) => $"{t.LocalDateTime:g} · {(string.IsNullOrEmpty(s.Name) ? L.T("status.unsavedSet") : s.Name)} · {L.T(kept ? "journal.Kept" : "journal." + x)}";
+
+    public string Id { get; }
+    public DateTimeOffset Time { get; }
+    public string Target { get; }
+    public string Change { get; }
+    public string Detail { get; }
+    public string? Note { get; }
+    public bool CanUndo { get; }
 }
 
 public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
@@ -41,7 +54,11 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     private CancellationTokenSource? _work;
     private RecordItem? _recording;
     private PlanExecutor? _executor;
+    private ActionRunner? _runner;
+    private readonly ActionJournal _actions;
     private LiveGateway? _executorGateway;
+    private string? _lastPlan;
+    private IReadOnlyList<string> _results = [];
     private IReadOnlyList<string> _lastBatch = [];
     private string? _scope, _setPath, _sectionWord, _reportedSet;
     private bool _sectionPickedByHand;
@@ -54,6 +71,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         _s = s;
         _assistant = new(s.Model, s.Locks);
         Audio = new(s);
+        _actions = new(s.Paths.Actions);
+        _actions.Changed += () => s.Ui(ShowHistory);
         s.Connection.Changed += () => s.Ui(Sync);
         s.Locks.Changed += () => s.Ui(ShowLocks);
         s.Journal.Changed += () => s.Ui(ShowHistory);
@@ -127,6 +146,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public string FrameText => Frame is { } f ? L.F("ui.frameAttached", f.Frame.WindowTitle) : "";
     public bool HasModel => _s.Model.HasKey;
     public string ModelText => HasModel ? _s.Settings.Model : L.T("ui.noKey");
+    /// <summary>Açılışta tek dokunuşla gönderilen istekler.</summary>
+    public IReadOnlyList<string> Prompts { get; } = [L.T("ui.try1"), L.T("ui.try2"), L.T("ui.try3")];
     public string StartText => L.T("ui.start" + Start);
     public IReadOnlyList<FeatureState> Features => _s.Connection.Features;
     public PilotServices Services => _s;
@@ -261,6 +282,9 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     };
 
     [RelayCommand]
+    private Task TryAsync(string text) { Draft = text; return SendAsync(); }
+
+    [RelayCommand]
     private async Task SendAsync()
     {
         var text = Draft.Trim();
@@ -270,7 +294,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Draft = "";
         Say(TextKind.User, text);
         if (command == LocalCommand.Stop) Stop();
-        else if (command == LocalCommand.Undo) await UndoAsync(_lastBatch, Chat.OfType<ProposalItem>().LastOrDefault(p => p.Steps.Any(s => _lastBatch.Contains(s.Step.Id))));
+        else if (command == LocalCommand.Undo) await UndoAsync(_lastBatch, Chat.OfType<ProposalItem>().LastOrDefault(p => p.Batch == _lastPlan), _lastPlan);
         else await ContinueAsync(text);
     }
 
@@ -288,7 +312,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
                 else if (Section is null || _sectionWord != r.Mentioned) { AskSection(text, r, s); return; }
             }
         }
-        if (!HasModel) { if (!PilotAssistant.NeedsAudioFile(text)) Say(TextKind.Note, L.T("ui.noKeyHelp")); return; }
+        if (!HasModel) { if (!PilotAssistant.NeedsAudioFile(text)) AskKey(text); return; }
 
         var input = BuildInput(text);
         var payload = PayloadBuilder.Build(input);
@@ -297,13 +321,16 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         else await AskModelAsync(input, payload);
     }
 
+    /// <summary>Anahtar eklenince istek yeniden yazdırılmadan sürer.</summary>
+    private void AskKey(string text) => Add(new ChoiceItem(L.T("ui.noKeyHelp"), [new(L.T("ui.addKey"), "", async () => { OpenSettings(); if (HasModel) await ContinueAsync(text); })]));
+
     public TurnInput BuildInput(string text)
     {
         var c = _s.Connection;
         var measured = Audio.Items.Where(i => i.Report is not null).Select(i => (i.Source, i.Report!)).ToList();
         return new(text, IsPlanMode && !PilotAssistant.ForbidsWriting(text) ? PilotMode.Plan : PilotMode.Inspect, c.Session, c.Snapshot, Section,
             [.. Tracks.Where(t => t.IsSelected).Select(t => t.Id)], _s.Locks.All, measured, Audio.Comparison, _s.Library.Search(text + " " + Goal),
-            [.. Preferences.Select(p => p.Text)], Goal, [.. Constraints], Frame?.Frame);
+            [.. Preferences.Select(p => p.Text)], Goal, [.. Constraints], Frame?.Frame) { LastResults = _results };
     }
 
     private async Task AskModelAsync(TurnInput input, CloudPayload payload)
@@ -313,8 +340,13 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Frame = null;
         await RunAsync(L.T("ui.thinking"), async ct =>
         {
-            var sent = new Progress<ToolRead>(r => Add(new ReadItem(r)));
+            var sent = new Progress<ToolRead>(r =>
+            {
+                if (Chat.LastOrDefault() is not ReadItem group) Add(group = new());
+                group.Add(r);
+            });
             var r = await _assistant.AskAsync(input, payload, _s.Connection.Session is null ? null : _s.Connection.Gateway, _s.Connection.Features, sent, ct);
+            if (ReferenceEquals(input.LastResults, _results)) _results = [];
             if (r.Goal.Length > 0) Goal = r.Goal;
             foreach (var k in r.Constraints.Where(k => !Constraints.Contains(k, StringComparer.CurrentCultureIgnoreCase))) Constraints.Add(k);
             if (r.Reply.Length > 0) Say(TextKind.Pilot, r.Reply);
@@ -411,12 +443,14 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         get
         {
             if (_s.Connection.Gateway is not { } g) return null;
-            if (!ReferenceEquals(g, _executorGateway)) (_executor, _executorGateway) = (new(g, g, _s.Journal, _s.Locks, _s.Stop), g);
+            if (!ReferenceEquals(g, _executorGateway)) (_executor, _runner, _executorGateway) = (new(g, g, _s.Journal, _s.Locks, _s.Stop), new(g, _actions, _s.Locks, _s.Stop), g);
             return _executor;
         }
     }
 
     public bool CanUndo(string id) => _s.Journal.Entries.FirstOrDefault(e => e.Id == id)?.CanUndo == true;
+
+    public bool CanUndoBatch(string batch) => _actions.Items.Any(r => r.Batch == batch && r.CanUndo);
 
     public async Task ApplyAsync(ProposalItem item)
     {
@@ -428,13 +462,19 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         foreach (var other in Chat.OfType<ProposalItem>().Where(p => p != item && p.State == ProposalState.Open)) other.State = ProposalState.Superseded;
         var chosen = item.Steps.Where(s => s.IsSelected).ToList();
         ExecutionReport? report = null;
+        IReadOnlyList<ActionResult> done = [];
         await RunAsync(L.T("ui.applying"), async ct =>
         {
-            report = await x.ApplyAsync(item.P.Title, context, [.. chosen.Select(s => s.Step)], item.Acknowledged, null, ct);
+            // Ayar adımları planın gördüğü sette yapılır; kanal ekleyen eylemler ondan sonra gelir.
+            report = chosen.Count == 0 ? new([]) : await x.ApplyAsync(item.P.Title, context, [.. chosen.Select(s => s.Step)], item.Acknowledged, null, ct);
             foreach (var (s, r) in chosen.Zip(report.Results)) (s.Result, s.Failed) = (r.Message, !r.Ok);
             foreach (var s in item.Steps.Where(s => !s.IsSelected)) s.Result = L.T("ui.stepSkipped");
+            if (item.Actions.Count == 0 || !report.Completed) return;
+            var shown = new Progress<ActionResult>(r => { if (item.Actions.FirstOrDefault(a => a.Step.Id == r.Step.Id) is { } a) (a.Result, a.Failed) = (r.Message, !r.Ok); });
+            done = await _runner!.ApplyAsync(item.Batch, item.P.Title, context, [.. item.Actions.Select(a => a.Step)], shown, ct);
         });
-        _lastBatch = [.. chosen.Select(s => s.Step.Id)];
+        (_lastBatch, _lastPlan) = ([.. chosen.Select(s => s.Step.Id)], item.Batch);
+        if (item.Actions.Count > 0) { Finish(item, report, done); return; }
         item.State = report?.Completed == true ? ProposalState.Applied : ProposalState.Partial;
         var text = report is null ? L.T("ui.applyUnknown")
             : report.Completed ? L.T(Audio.Comparison is null ? "ui.appliedNoAudio" : "ui.appliedAudio")
@@ -443,26 +483,41 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         item.RefreshCommands();
     }
 
-    public async Task UndoAsync(IReadOnlyList<string> ids, ProposalItem? card)
+    private void Finish(ProposalItem item, ExecutionReport? report, IReadOnlyList<ActionResult> done)
+    {
+        var complete = report?.Completed == true && done.Count == item.Actions.Count && done.All(r => r.Ok);
+        _results = [L.F("ui.optionTitle", item.Number, item.P.Title), .. report?.Results.Select(r => $"{r.Step.Target.Describe()}: {r.Message}") ?? [], .. item.Actions.Select((a, i) => $"{a.Title} ({a.Step.Tool}) {a.Step.Detail}: {(done.ElementAtOrDefault(i) is { } r ? $"{r.Outcome}, {r.Message}" : L.T("exec.notRun"))}")];
+        item.State = complete ? ProposalState.Applied : ProposalState.Partial;
+        var unread = done.Count(r => r.Outcome == ActionOutcome.Accepted);
+        item.Message = complete ? L.F("ui.actionsApplied", done.Count + report!.Results.Count) + (unread > 0 ? " " + L.F("ui.actionsAccepted", unread) : "")
+            : L.F("ui.appliedPartial", done.Count(r => r.Ok) + (report?.Results.Count(r => r.Ok) ?? 0), item.Actions.Count + (report?.Results.Count ?? 0)) + (done.FirstOrDefault(r => !r.Ok) is { } bad ? $"\n{bad.Step.Title}: {bad.Message}" : "");
+        item.RefreshCommands();
+    }
+
+    public async Task UndoAsync(IReadOnlyList<string> ids, ProposalItem? card, string? plan = null)
     {
         if (IsBusy) return;
         var open = ids.Where(CanUndo).ToList();
-        if (open.Count == 0) { Say(TextKind.Note, L.T("ui.nothingToUndo")); return; }
+        var actions = plan is not null && CanUndoBatch(plan);
+        if (open.Count == 0 && !actions) { Say(TextKind.Note, L.T("ui.nothingToUndo")); return; }
         if (Executor is not { } x) { Say(TextKind.Error, L.T("feature.noLive")); return; }
         await RunAsync(L.T("ui.undoing"), async ct =>
         {
-            var results = await x.UndoAsync(open, ct);
-            Say(results.All(r => r.Restored) ? TextKind.Pilot : TextKind.Error, string.Join("\n", results.Select(r => $"{r.Entry.Target.Describe()}: {r.Message}")));
+            var results = new List<(string Name, bool Restored, string Message)>();
+            if (actions) results.AddRange((await _runner!.UndoAsync(plan!, ct)).Select(r => (r.Record.Title, r.Restored, r.Message)));
+            if (open.Count > 0) results.AddRange((await x.UndoAsync(open, ct)).Select(r => (r.Entry.Target.Describe(), r.Restored, r.Message)));
+            Say(results.All(r => r.Restored) ? TextKind.Pilot : TextKind.Error, string.Join("\n", results.Select(r => $"{r.Name}: {r.Message}")));
             if (card is not null && results.All(r => r.Restored)) card.State = ProposalState.Undone;
             card?.RefreshCommands();
         });
     }
 
-    [RelayCommand] private Task UndoEntryAsync(HistoryItem h) => UndoAsync([h.Entry.Id], Chat.OfType<ProposalItem>().LastOrDefault(p => p.Steps.Count == 1 && p.Steps[0].Step.Id == h.Entry.Id));
+    [RelayCommand] private Task UndoEntryAsync(HistoryItem h) => UndoAsync([h.Id], Chat.OfType<ProposalItem>().LastOrDefault(p => p.Steps.Count == 1 && p.Actions.Count == 0 && p.Steps[0].Step.Id == h.Id));
 
     public void Keep(ProposalItem item)
     {
         Executor?.Keep(item.Steps.Select(s => s.Step.Id));
+        _runner?.Keep(item.Batch);
         item.State = ProposalState.Kept;
     }
 
@@ -479,7 +534,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     private void ShowHistory()
     {
         History.Clear();
-        foreach (var e in _s.Journal.Entries.Reverse().Take(200)) History.Add(new(e));
+        foreach (var h in _s.Journal.Entries.Select(e => new HistoryItem(e)).Concat(_actions.Items.Select(r => new HistoryItem(r))).OrderByDescending(h => h.Time).Take(200)) History.Add(h);
     }
 
     // ---- Bölüm ----

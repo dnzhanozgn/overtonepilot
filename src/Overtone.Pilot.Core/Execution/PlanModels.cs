@@ -50,8 +50,10 @@ public sealed record Proposal(
     string? Advice, IReadOnlyList<PlanStep> Steps, IReadOnlyList<StepIssue> Issues, IReadOnlyList<string> Sources)
 {
     /// <summary>Tek bir sorunlu adım bile öneriyi uygulanamaz yapar; eksik uygulama kullanıcıya önerilenden farklı bir sonuçtur.</summary>
-    public bool CanApply => Steps.Count > 0 && Issues.Count == 0;
-    public string Rollback => Steps.Count == 0 ? L.T("proposal.noRollback") : L.T("proposal.rollback");
+    public bool CanApply => Steps.Count + Actions.Count > 0 && Issues.Count == 0;
+    public IReadOnlyList<ActionStep> Actions { get; init; } = [];
+    public string Rollback => Steps.Count + Actions.Count == 0 ? L.T("proposal.noRollback")
+        : Actions.Count(a => !a.Reversible) is > 0 and var n ? L.F("proposal.rollbackPartly", n) : L.T(Actions.Count > 0 ? "proposal.rollbackActions" : "proposal.rollback");
 }
 
 /// <summary>Önerinin dayandığı set durumu. Yazmadan önce aynen doğrulanır.</summary>
