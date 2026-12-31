@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>OvertonePilot</AssemblyName>
+    <RootNamespace>Overtone.Pilot.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon Condition="Exists('..\..\assets\Overtone-Pilot.ico')">..\..\assets\Overtone-Pilot.ico</ApplicationIcon>
+    <Description>Overtone Pilot</Description>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <ProjectReference Include="..\Overtone.Pilot.Core\Overtone.Pilot.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="..\..\assets\Overtone-Pilot.png" Link="assets\Overtone-Pilot.png" Condition="Exists('..\..\assets\Overtone-Pilot.png')" />
+    <Resource Include="..\..\assets\Overtone-Icon.png" Link="assets\Overtone-Icon.png" Condition="Exists('..\..\assets\Overtone-Icon.png')" />
+    <Resource Include="..\..\assets\Overtone-Pilot.ico" Link="assets\Overtone-Pilot.ico" Condition="Exists('..\..\assets\Overtone-Pilot.ico')" />
+  </ItemGroup>
+</Project>

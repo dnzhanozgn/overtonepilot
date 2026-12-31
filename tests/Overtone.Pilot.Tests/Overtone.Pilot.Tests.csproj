@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <UseWPF>true</UseWPF>
+    <NoWarn>$(NoWarn);xUnit1051;CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <ProjectReference Include="..\..\src\Overtone.Pilot.Core\Overtone.Pilot.Core.csproj" />
+    <ProjectReference Include="..\..\src\Overtone.Pilot.App\Overtone.Pilot.App.csproj" />
+  </ItemGroup>
+  <ItemGroup><Using Include="Xunit" /><Using Include="System.IO" /><Using Include="System.Net.Http" /></ItemGroup>
+</Project>
