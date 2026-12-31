@@ -1,0 +1,59 @@
+using System.Diagnostics;
+using System.Text;
+using Overtone.Pilot.Core.Infrastructure;
+
+namespace Overtone.Pilot.Core.Mcp;
+
+/// <summary>Pilot'un kendi sunucu süreci. Argümansız başlar; kapanışta yalnız bu süreç ve onun alt süreci sonlandırılır.</summary>
+public sealed class McpServerProcess : IAsyncDisposable
+{
+    private readonly Process _process;
+    private readonly PilotLog _log;
+
+    private McpServerProcess(Process process, PilotLog log)
+    {
+        _process = process;
+        _log = log;
+        Session = new McpSession(process.StandardOutput.BaseStream, process.StandardInput.BaseStream);
+    }
+
+    public McpSession Session { get; }
+    public int ProcessId => _process.Id;
+
+    public static McpServerProcess Start(string executable, PilotLog log)
+    {
+        var p = new Process
+        {
+            StartInfo = new ProcessStartInfo(executable)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardErrorEncoding = Encoding.UTF8,
+                WorkingDirectory = Path.GetDirectoryName(executable)!,
+            },
+        };
+        p.StartInfo.Environment["ABLETON_LOG_LEVEL"] = "WARNING";
+        p.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) log.Write("mcp: " + e.Data); };
+        p.Start();
+        p.BeginErrorReadLine();
+        log.Write($"mcp start pid={p.Id}");
+        return new(p, log);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        // stdin kapanınca sunucu süren kaydı temizler ve kendisi çıkar.
+        await Session.DisposeAsync().ConfigureAwait(false);
+        using var grace = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        try { await _process.WaitForExitAsync(grace.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException)
+        {
+            _log.Write($"mcp kill pid={_process.Id}");
+            try { _process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+        }
+        _process.Dispose();
+    }
+}

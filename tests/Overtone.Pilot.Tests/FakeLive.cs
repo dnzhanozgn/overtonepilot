@@ -1,0 +1,188 @@
+using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
+using Overtone.Pilot.Core.Execution;
+using Overtone.Pilot.Core.Live;
+using Overtone.Pilot.Core.Mcp;
+
+namespace Overtone.Pilot.Tests;
+
+public sealed class FakeParameter(string name, double value, double min, double max, Func<double, string>? show = null)
+{
+    public string Name = name;
+    public double Value = value, Min = min, Max = max;
+    public bool Quantized, Enabled = true;
+    public int Automation;
+    public Func<double, string> Show = show ?? (v => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+}
+
+public sealed class FakeDevice(string name, params FakeParameter[] parameters)
+{
+    public string Name = name;
+    public List<FakeParameter> Parameters = [.. parameters];
+}
+
+public sealed class FakeTrack(int id, string name, params FakeDevice[] devices)
+{
+    public int Id = id;
+    public string Name = name;
+    public double Volume = 0.7123456789, Pan;
+    public bool Mute, Arm, Frozen;
+    public double[] Sends = [0.1];
+    public List<FakeDevice> Devices = [.. devices];
+    public List<(string Name, double Start, double End)> Clips = [];
+}
+
+/// <summary>Bir yazma çağrısının sonucunu bozar. Applied, hatanın yazmadan önce mi sonra mı geldiğini söyler.</summary>
+public sealed record Fault(bool Applied, Func<Exception?> Throw, ToolError? Error = null);
+
+/// <summary>Kurulu 2.0.1 sunucusunun şemalarıyla çalışan bellek içi Live. Hiçbir sürece veya porta bağlanmaz.</summary>
+public sealed class FakeLive : IToolClient
+{
+    public string Scope = "s1";
+    public string? Path = @"C:\Muzik\deneme.als";
+    public string? SetName = "deneme";
+    public string LiveVersion = "11.3.43", BridgeVersion = "2.0.1";
+    public int Protocol = 2;
+    public bool Reachable = true, Playing, RecordMode, LoopEnabled = true;
+    public double Tempo = 120, LoopStart = 32, LoopLength = 32;
+    public int? SavedLanes = 0;
+    public List<string> Capabilities = ["stable_track_guards", "operation_receipts", "recording_sample_bounds", "confirmed_transport"];
+    public List<FakeTrack> Tracks;
+    public List<(string Name, double Time)> Locators = [];
+    public List<(string Tool, JsonObject Args)> Calls = [];
+    public Dictionary<string, string> Receipts = [];
+    /// <summary>Her çağrıdan önce çalışır; onay ile yazma arasına kullanıcı müdahalesi sokmak için.</summary>
+    public Action<string, JsonObject>? Before;
+    public Func<string, JsonObject, Fault?>? OnWrite;
+    public Func<JsonObject, JsonObject>? Record;
+    public Func<string, JsonObject, JsonObject>? Audio;
+
+    public FakeLive()
+    {
+        static string Hz(double v) => v >= 1000 ? FormattableString.Invariant($"{v / 1000:0.00} kHz") : FormattableString.Invariant($"{v:0.0} Hz");
+        static string Db(double v) => FormattableString.Invariant($"{v:0.0} dB");
+        Tracks =
+        [
+            new(1, "Kick", new FakeDevice("EQ Eight", new FakeParameter("Device On", 1, 0, 1) { Quantized = true }, new FakeParameter("1 Gain A", 0, -15, 15, Db), new FakeParameter("1 Frequency A", 80, 10, 22000, Hz))),
+            new(2, "Bass", new FakeDevice("Compressor", new FakeParameter("Threshold", -12, -60, 6, Db))) { Clips = [("Bass A", 0, 32), ("Bass B", 64, 128)] },
+            new(3, "Gitar", new FakeDevice("Amp")),
+            new(4, "Gitar", new FakeDevice("Chorus")),
+            new(5, "Davul"),
+        ];
+        Tools = Schemas();
+    }
+
+    public ServerIdentity? Server => new("Ableton Live MCP Server", "2.0.1", "2025-06-18");
+    public IReadOnlyDictionary<string, ToolDefinition> Tools { get; set; }
+    public static string SourceDir([CallerFilePath] string p = "") => System.IO.Path.GetDirectoryName(p)!;
+
+    public static Dictionary<string, ToolDefinition> Schemas() => JsonNode.Parse(File.ReadAllText(System.IO.Path.Combine(SourceDir(), "fixtures", "tools.json")))!.AsArray()
+        .ToDictionary(t => (string)t!["name"]!, t => new ToolDefinition((string)t!["name"]!, "", (JsonObject)t["inputSchema"]!.DeepClone(), false));
+
+    public static readonly string[] WriteTools = ["set_track_settings", "set_device_parameter", "record_section"];
+    public IEnumerable<(string Tool, JsonObject Args)> Writes => Calls.Where(c => WriteTools.Contains(c.Tool));
+
+    public Task<ToolResult> CallAsync(string tool, JsonObject args, TimeSpan timeout, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (!Tools.TryGetValue(tool, out var d)) throw new ToolUnavailableException(tool);
+        SchemaCheck.Validate(d, args);
+        Before?.Invoke(tool, args);
+        Calls.Add((tool, (JsonObject)args.DeepClone()));
+        if (tool is "analyze_audio_file" or "compare_audio_files") return Ok(Audio?.Invoke(tool, args) ?? throw new InvalidOperationException("ses yok"));
+        if (tool == "describe_capabilities") return Ok([]);
+        if (!Reachable) return Fail(new("AbletonNotConnectedError", "Live'a ulaşılamadı", MayHaveApplied: false));
+        if (tool == "record_section") return Ok(Record?.Invoke(args) ?? throw new InvalidOperationException("kayıt beklenmiyordu"));
+        if (tool is "set_track_settings" or "set_device_parameter")
+        {
+            var f = OnWrite?.Invoke(tool, args);
+            if (f is null || f.Applied) if (Write(tool, args) is { } error) return Fail(error);
+            if (f?.Throw() is { } x) throw x;
+            return f?.Error is { } e ? Fail(e) : Ok(new() { ["message"] = "ok" });
+        }
+        return Ok(Read(tool, args));
+    }
+
+    private static Task<ToolResult> Ok(JsonObject o) => Task.FromResult(new ToolResult(o, null));
+    private static Task<ToolResult> Fail(ToolError e) => Task.FromResult(new ToolResult([], e));
+
+    private ToolError? Write(string tool, JsonObject a)
+    {
+        var t = Tracks[(int)a["track_index"]!];
+        if (tool == "set_device_parameter")
+        {
+            var p = t.Devices[(int)a["device_index"]!].Parameters[(int)a["parameter"]!];
+            p.Value = a["value"]!.GetValueKind() == System.Text.Json.JsonValueKind.String ? DisplayValue.Parse((string)a["value"]!)!.Value.Value : N(a["value"]);
+            return null;
+        }
+        if ((string?)a["expected_track_id"] is { } id && id != Id(t)) return new("AbletonCommandError", "Stale track reference", MayHaveApplied: false);
+        if (a["volume"] is { } v) t.Volume = N(v);
+        if (a["pan"] is { } q) t.Pan = N(q);
+        if (a["mute"] is { } m) t.Mute = (bool)m;
+        if (a["sends"] is JsonObject s) foreach (var (k, x) in s) t.Sends[int.Parse(k)] = N(x);
+        return null;
+    }
+
+    private static double N(JsonNode? n) => LiveGateway.D(n)!.Value;
+    public string Id(FakeTrack t) => $"{Scope}:{t.Id}";
+
+    private JsonObject Read(string tool, JsonObject a)
+    {
+        FakeTrack Track() => Tracks[(int)a["track_index"]!];
+        switch (tool)
+        {
+            case "get_session_info" when a["operation_id"] is { } op:
+                return new() { ["operation"] = new JsonObject { ["state"] = Receipts.GetValueOrDefault((string)op!, "unknown_or_expired") } };
+            case "get_session_info":
+                return new()
+                {
+                    ["tempo"] = Tempo, ["signature_numerator"] = 4, ["signature_denominator"] = 4, ["is_playing"] = Playing, ["record_mode"] = RecordMode, ["current_song_time"] = 0.0, ["song_length"] = 256.0,
+                    ["loop"] = LoopEnabled, ["loop_start"] = LoopStart, ["loop_length"] = LoopLength, ["live_version"] = LiveVersion, ["set_name"] = SetName, ["file_path"] = Path,
+                    ["bridge_version"] = BridgeVersion, ["bridge_protocol"] = Protocol, ["capabilities"] = new JsonArray([.. Capabilities.Select(c => (JsonNode)c)]),
+                    ["locators"] = new JsonObject { ["locators"] = new JsonArray([.. Locators.Select(l => new JsonObject { ["name"] = l.Name, ["time"] = l.Time })]) },
+                    ["master_track"] = new JsonObject { ["volume"] = 0.85, ["devices"] = new JsonArray() },
+                };
+            case "get_session_snapshot":
+                return new()
+                {
+                    ["snapshot_scope"] = Scope, ["return_tracks"] = new JsonArray("A-Reverb"),
+                    ["tracks"] = new JsonArray([.. Tracks.Select((t, i) => new JsonObject
+                    {
+                        ["index"] = i, ["id"] = Id(t), ["name"] = t.Name, ["type"] = "audio", ["muted"] = t.Mute, ["soloed"] = false, ["armed"] = t.Arm, ["volume"] = Math.Round(t.Volume, 3),
+                        ["session_clip_count"] = 0, ["devices"] = new JsonArray([.. t.Devices.Select(d => (JsonNode)d.Name)]),
+                    })]),
+                };
+            case "get_track_info":
+                var x = Track();
+                return new()
+                {
+                    ["name"] = x.Name, ["volume"] = x.Volume, ["panning"] = x.Pan, ["mute"] = x.Mute, ["arm"] = x.Arm, ["is_frozen"] = x.Frozen, ["sends"] = new JsonArray([.. x.Sends.Select(s => (JsonNode)s)]),
+                    ["devices"] = new JsonArray([.. x.Devices.Select((d, i) => new JsonObject { ["index"] = i, ["name"] = d.Name, ["class_name"] = d.Name, ["type"] = "audio_effect" })]),
+                };
+            case "get_device_parameters":
+                var dev = Track().Devices[(int)a["device_index"]!];
+                return new()
+                {
+                    ["device"] = dev.Name, ["class_name"] = dev.Name,
+                    ["parameters"] = new JsonArray([.. dev.Parameters.Select((p, i) => (p, i)).Where(q => a["query"] is null || q.p.Name.Contains((string)a["query"]!, StringComparison.OrdinalIgnoreCase)).Select(q => new JsonObject
+                    {
+                        ["index"] = q.i, ["name"] = q.p.Name, ["value"] = q.p.Value, ["min"] = q.p.Min, ["max"] = q.p.Max, ["is_quantized"] = q.p.Quantized, ["is_enabled"] = q.p.Enabled, ["automation_state"] = q.p.Automation,
+                        ["display"] = q.p.Show(q.p.Value), ["display_min"] = q.p.Show(q.p.Min), ["display_max"] = q.p.Show(q.p.Max),
+                    })]),
+                };
+            case "get_arrangement_clips":
+                return new() { ["clips"] = new JsonArray([.. Track().Clips.Select(c => new JsonObject { ["name"] = c.Name, ["start_time"] = c.Start, ["end_time"] = c.End, ["is_midi_clip"] = false })]) };
+            case "inspect_als":
+                return SavedLanes is { } lanes ? new() { ["tracks"] = new JsonArray(new JsonObject { ["name"] = Track().Name, ["automation_lanes"] = lanes }) } : [];
+            default: throw new InvalidOperationException(tool);
+        }
+    }
+}
+
+/// <summary>Geçici klasör; test bitince silinir.</summary>
+public sealed class TempDir : IDisposable
+{
+    public string Root { get; } = Directory.CreateTempSubdirectory("overtone-test-").FullName;
+    public string File(string name) => System.IO.Path.Combine(Root, name);
+    public void Dispose() { try { Directory.Delete(Root, true); } catch (IOException) { } }
+}

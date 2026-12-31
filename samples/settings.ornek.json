@@ -1,0 +1,10 @@
+{
+  "Language": "tr",
+  "Model": "claude-opus-5-6",
+  "Effort": "medium",
+  "ServerPath": null,
+  "Topmost": false,
+  "ConfirmCloudSummary": true,
+  "WindowWidth": 860,
+  "WindowHeight": 760
+}

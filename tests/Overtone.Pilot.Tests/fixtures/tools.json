@@ -1,0 +1,672 @@
+[
+ {
+  "name": "get_session_snapshot",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  }
+ },
+ {
+  "name": "get_session_info",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "operation_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "include_locators": {
+     "default": false,
+     "type": "boolean"
+    },
+    "include_scale": {
+     "default": false,
+     "type": "boolean"
+    },
+    "include_grooves": {
+     "default": false,
+     "type": "boolean"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "get_track_info",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "track_index": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "track_type": {
+     "default": "track",
+     "enum": [
+      "track",
+      "return",
+      "master"
+     ],
+     "type": "string"
+    },
+    "include_empty_slots": {
+     "default": false,
+     "type": "boolean"
+    },
+    "include_routing": {
+     "default": false,
+     "type": "boolean"
+    },
+    "include_meters": {
+     "default": false,
+     "type": "boolean"
+    },
+    "include_group": {
+     "default": false,
+     "type": "boolean"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "set_track_settings",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "track_index": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "track_type": {
+     "default": "track",
+     "enum": [
+      "track",
+      "return",
+      "master"
+     ],
+     "type": "string"
+    },
+    "name": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "volume": {
+     "anyOf": [
+      {
+       "maximum": 1,
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "pan": {
+     "anyOf": [
+      {
+       "maximum": 1,
+       "minimum": -1,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "mute": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "solo": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "arm": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "color_index": {
+     "anyOf": [
+      {
+       "maximum": 69,
+       "minimum": 0,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "monitoring": {
+     "anyOf": [
+      {
+       "maximum": 2,
+       "minimum": 0,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "crossfade_assign": {
+     "anyOf": [
+      {
+       "maximum": 2,
+       "minimum": 0,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "folded": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "sends": {
+     "anyOf": [
+      {
+       "additionalProperties": {
+        "type": "number"
+       },
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "input_routing_type": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "input_routing_channel": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "output_routing_type": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "output_routing_channel": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "crossfader": {
+     "anyOf": [
+      {
+       "maximum": 1,
+       "minimum": -1,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "expected_track_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "get_device_parameters",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "track_index": {
+     "minimum": 0,
+     "type": "integer"
+    },
+    "device_index": {
+     "minimum": 0,
+     "type": "integer"
+    },
+    "track_type": {
+     "default": "track",
+     "enum": [
+      "track",
+      "return",
+      "master"
+     ],
+     "type": "string"
+    },
+    "query": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "chain_index": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "chain_device_index": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    }
+   },
+   "required": [
+    "track_index",
+    "device_index"
+   ]
+  }
+ },
+ {
+  "name": "set_device_parameter",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "track_index": {
+     "minimum": 0,
+     "type": "integer"
+    },
+    "device_index": {
+     "minimum": 0,
+     "type": "integer"
+    },
+    "parameter": {
+     "anyOf": [
+      {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "value": {
+     "anyOf": [
+      {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "track_type": {
+     "default": "track",
+     "enum": [
+      "track",
+      "return",
+      "master"
+     ],
+     "type": "string"
+    },
+    "chain_index": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "chain_device_index": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "values": {
+     "anyOf": [
+      {
+       "additionalProperties": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    }
+   },
+   "required": [
+    "track_index",
+    "device_index"
+   ]
+  }
+ },
+ {
+  "name": "get_arrangement_clips",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "track_index": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "track_index"
+   ]
+  }
+ },
+ {
+  "name": "record_section",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "start_beat": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "end_beat": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "source": {
+     "default": "Resampling",
+     "type": "string"
+    },
+    "cleanup": {
+     "default": true,
+     "type": "boolean"
+    },
+    "disable_loop": {
+     "default": true,
+     "type": "boolean"
+    },
+    "wait_seconds": {
+     "default": 45.0,
+     "maximum": 90.0,
+     "minimum": 0,
+     "type": "number"
+    },
+    "job_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "cancel": {
+     "default": false,
+     "type": "boolean"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "describe_capabilities",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  }
+ },
+ {
+  "name": "analyze_audio_file",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "max_seconds": {
+     "default": 30.0,
+     "type": "number"
+    },
+    "start_seconds": {
+     "default": 0.0,
+     "type": "number"
+    }
+   },
+   "required": [
+    "path"
+   ]
+  }
+ },
+ {
+  "name": "compare_audio_files",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "path_a": {
+     "type": "string"
+    },
+    "path_b": {
+     "type": "string"
+    },
+    "max_seconds": {
+     "default": 30.0,
+     "type": "number"
+    },
+    "start_seconds_a": {
+     "default": 0.0,
+     "type": "number"
+    },
+    "start_seconds_b": {
+     "default": 0.0,
+     "type": "number"
+    }
+   },
+   "required": [
+    "path_a",
+    "path_b"
+   ]
+  }
+ },
+ {
+  "name": "inspect_als",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "view": {
+     "default": "summary",
+     "enum": [
+      "summary",
+      "tracks",
+      "details",
+      "midi",
+      "unfinished"
+     ],
+     "type": "string"
+    },
+    "track_index": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "refresh": {
+     "default": false,
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "path"
+   ]
+  }
+ }
+]

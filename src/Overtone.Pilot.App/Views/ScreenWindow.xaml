@@ -1,0 +1,13 @@
+<Window x:Class="Overtone.Pilot.App.Views.ScreenWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s="clr-namespace:Overtone.Pilot.App.Services"
+        Title="{s:T ui.screen}" Width="720" Height="620" WindowStartupLocation="CenterOwner" Background="{StaticResource Bg}" Foreground="{StaticResource Text}" FontFamily="Segoe UI" FontSize="13" ShowInTaskbar="False">
+  <DockPanel Margin="20">
+    <TextBlock DockPanel.Dock="Top" Text="{s:T ui.screenHint}" Style="{StaticResource Body}" Margin="0,0,0,10"/>
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+      <Button DockPanel.Dock="Right" x:Name="Shot" Style="{StaticResource Primary}" Content="{s:T ui.takeFrame}" Click="OnCapture" Margin="8,0,0,0"/>
+      <Button DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="{s:T ui.refresh}" Click="OnRefresh" Margin="8,0,0,0"/>
+      <ComboBox x:Name="List" DisplayMemberPath="Title" AutomationProperties.Name="{s:T ui.window}"/>
+    </DockPanel>
+    <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0"><Button x:Name="Attach" Style="{StaticResource Primary}" Content="{s:T ui.attachFrame}" IsEnabled="False" Click="OnAttach"/><TextBlock x:Name="Status" Style="{StaticResource Small}" VerticalAlignment="Center"/></WrapPanel>
+    <Border BorderBrush="{StaticResource Line}" BorderThickness="1" Background="{StaticResource Bg}"><Image x:Name="Preview" Stretch="Uniform" Margin="6"/></Border>
+  </DockPanel>
+</Window>

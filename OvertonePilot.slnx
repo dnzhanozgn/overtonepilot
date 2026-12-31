@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Overtone.Pilot.App/Overtone.Pilot.App.csproj" />
+    <Project Path="src/Overtone.Pilot.Core/Overtone.Pilot.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Overtone.Pilot.Tests/Overtone.Pilot.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,411 @@
+<Window x:Class="Overtone.Pilot.App.Views.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:s="clr-namespace:Overtone.Pilot.App.Services" xmlns:v="clr-namespace:Overtone.Pilot.App.ViewModels" xmlns:live="clr-namespace:Overtone.Pilot.Core.Live;assembly=Overtone.Pilot.Core"
+        Title="Overtone Pilot" MinWidth="420" MinHeight="480" Background="{StaticResource Bg}" Foreground="{StaticResource Text}" FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True"
+        Topmost="{Binding IsTopmost}" AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver" SizeChanged="OnSizeChanged">
+  <Window.InputBindings><KeyBinding Key="Escape" Command="{Binding StopCommand}"/></Window.InputBindings>
+  <Window.Resources>
+    <DataTemplate DataType="{x:Type v:TextItem}">
+      <Border x:Name="C" Margin="0,0,0,18" AutomationProperties.Name="{Binding Author}">
+        <StackPanel>
+          <TextBox x:Name="T" Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Padding="0" Margin="0" MinHeight="0" FontSize="13" Foreground="{StaticResource Text}" Template="{StaticResource PlainText}"/>
+        </StackPanel>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Kind}" Value="User"><Setter TargetName="C" Property="Background" Value="{StaticResource Raised}"/><Setter TargetName="C" Property="CornerRadius" Value="16"/><Setter TargetName="C" Property="Padding" Value="16,10"/><Setter TargetName="C" Property="Margin" Value="60,0,0,18"/><Setter TargetName="C" Property="HorizontalAlignment" Value="Right"/></DataTrigger>
+        <DataTrigger Binding="{Binding Kind}" Value="Note"><Setter TargetName="T" Property="Foreground" Value="{StaticResource Muted}"/></DataTrigger>
+        <DataTrigger Binding="{Binding Kind}" Value="Error"><Setter TargetName="T" Property="Foreground" Value="{StaticResource Orange}"/></DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type v:ReadItem}">
+      <Expander Header="{Binding Title}" Margin="0,0,0,10" Foreground="{StaticResource Muted}">
+        <TextBlock Text="{Binding Detail}" Style="{StaticResource Small}" FontFamily="Consolas"/>
+      </Expander>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type v:ChoiceItem}">
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="{Binding Question}" Style="{StaticResource Body}" Margin="0,0,0,8"/>
+          <StackPanel Visibility="{Binding IsOpen, Converter={StaticResource Vis}}">
+            <ItemsControl ItemsSource="{Binding Choices}">
+              <ItemsControl.ItemTemplate><DataTemplate>
+                <Button Style="{StaticResource Btn}" Margin="0,0,0,6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" CommandParameter="{Binding}" Command="{Binding DataContext.PickCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                  <StackPanel><TextBlock Text="{Binding Label}" TextWrapping="Wrap"/><TextBlock Text="{Binding Detail}" Style="{StaticResource Small}" Visibility="{Binding Detail, Converter={StaticResource Vis}}"/></StackPanel>
+                </Button>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <WrapPanel Visibility="{Binding AsksBars, Converter={StaticResource Vis}}" Margin="0,4,0,0">
+              <TextBlock Text="{s:T ui.bars}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <TextBox Text="{Binding FirstBar, UpdateSourceTrigger=PropertyChanged}" Width="64" AutomationProperties.Name="{s:T ui.firstBar}"/>
+              <TextBlock Text="–" VerticalAlignment="Center" Margin="6,0"/>
+              <TextBox Text="{Binding LastBar, UpdateSourceTrigger=PropertyChanged}" Width="64" Margin="0,0,8,0" AutomationProperties.Name="{s:T ui.lastBar}"/>
+              <Button Style="{StaticResource Btn}" Content="{s:T ui.useBars}" Command="{Binding PickBarsCommand}"/>
+            </WrapPanel>
+            <TextBlock Text="{Binding Error}" Foreground="{StaticResource Orange}" Visibility="{Binding Error, Converter={StaticResource Vis}}" TextWrapping="Wrap"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type v:PayloadItem}">
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="{Binding Title}" Style="{StaticResource Head}"/>
+          <TextBlock Text="{s:T ui.cloudNote}" Style="{StaticResource Small}" Margin="0,0,0,6"/>
+          <Image Source="{Binding Image}" MaxHeight="220" HorizontalAlignment="Left" Margin="0,0,0,6" Visibility="{Binding HasImage, Converter={StaticResource Vis}}"/>
+          <Expander Header="{s:T ui.cloudShow}" Margin="0,0,0,8">
+            <TextBox Text="{Binding Preview, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" MaxHeight="320" VerticalScrollBarVisibility="Auto"/>
+          </Expander>
+          <WrapPanel Visibility="{Binding IsOpen, Converter={StaticResource Vis}}">
+            <Button Style="{StaticResource Primary}" Content="{s:T ui.send}" Command="{Binding SendCommand}"/>
+            <Button Style="{StaticResource Btn}" Content="{s:T ui.cancel}" Command="{Binding CancelCommand}"/>
+          </WrapPanel>
+          <TextBlock Text="{Binding Outcome}" Style="{StaticResource Small}"/>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type v:ProposalItem}">
+      <Border Style="{StaticResource Card}" x:Name="C">
+        <StackPanel>
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding StateText}" Style="{StaticResource Small}" Margin="8,0,0,0"/>
+            <TextBlock Text="{Binding Title}" Style="{StaticResource Head}" FontSize="14"/>
+          </DockPanel>
+            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" MinWidth="92"/><ColumnDefinition/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid.Resources><Style TargetType="TextBlock" BasedOn="{StaticResource Body}"><Setter Property="Margin" Value="0,2,12,3"/></Style></Grid.Resources>
+            <TextBlock Grid.Row="0" Text="{s:T ui.pBasis}" Foreground="{StaticResource Muted}"/><TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Basis}"/>
+            <TextBlock Grid.Row="1" Text="{s:T ui.pEffect}" Foreground="{StaticResource Muted}"/><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding P.ExpectedEffect}"/>
+            <TextBlock Grid.Row="2" Text="{s:T ui.pRisk}" Foreground="{StaticResource Muted}"/><TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding P.Risk}"/>
+            </Grid>
+          <Expander Header="{s:T ui.details}" Margin="0,4,0,8">
+            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" MinWidth="92"/><ColumnDefinition/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid.Resources><Style TargetType="TextBlock" BasedOn="{StaticResource Body}"><Setter Property="Margin" Value="0,2,12,3"/></Style></Grid.Resources>
+            <TextBlock Grid.Row="0" Text="{s:T ui.pGoal}" Foreground="{StaticResource Muted}"/><TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding P.Goal}"/>
+            <TextBlock Grid.Row="1" Text="{s:T ui.pSection}" Foreground="{StaticResource Muted}"/><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SectionText}"/>
+            <TextBlock Grid.Row="2" Text="{s:T ui.pVerify}" Foreground="{StaticResource Muted}"/><TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding P.Verification}"/>
+            <TextBlock Grid.Row="3" Text="{s:T ui.pUndo}" Foreground="{StaticResource Muted}"/><TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding P.Rollback}"/>
+            </Grid>
+          </Expander>
+          <TextBlock Text="{Binding P.Advice}" Style="{StaticResource Body}" Margin="0,0,0,8" Visibility="{Binding P.Advice, Converter={StaticResource Vis}}"/>
+          <ItemsControl ItemsSource="{Binding Sources}">
+            <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Small}" Margin="0,0,0,6"/></DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <ItemsControl ItemsSource="{Binding Steps}">
+            <ItemsControl.ItemTemplate><DataTemplate>
+              <Border Background="Transparent" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,10,0,4" Margin="0,0,0,6">
+                <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding DataContext.ShowApply, RelativeSource={RelativeSource AncestorType=ItemsControl}}" VerticalContentAlignment="Top">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Target}" Style="{StaticResource Body}" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding Change}" Style="{StaticResource Body}"/>
+                    <TextBlock Text="{Binding Unit}" Style="{StaticResource Small}"/>
+                    <TextBlock Text="{Binding Automation}" Style="{StaticResource Small}"/>
+                    <TextBlock x:Name="R" Text="{Binding Result}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource Muted}" Visibility="{Binding Result, Converter={StaticResource Vis}}"/>
+                  </StackPanel>
+                </CheckBox>
+              </Border>
+              <DataTemplate.Triggers><DataTrigger Binding="{Binding Failed}" Value="True"><Setter TargetName="R" Property="Foreground" Value="{StaticResource Orange}"/></DataTrigger></DataTemplate.Triggers>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <ItemsControl ItemsSource="{Binding Issues}">
+            <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{StaticResource Orange}" Margin="0,0,0,6"/></DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Visibility="{Binding ShowApply, Converter={StaticResource Vis}}">
+            <CheckBox IsChecked="{Binding Acknowledged}" Margin="0,2,0,8" Visibility="{Binding NeedsAck, Converter={StaticResource Vis}}"><TextBlock Text="{s:T ui.ackAutomation}" TextWrapping="Wrap"/></CheckBox>
+            <WrapPanel><Button Style="{StaticResource Primary}" Content="{s:T ui.apply}" Command="{Binding ApplyCommand}"/></WrapPanel>
+          </StackPanel>
+          <TextBlock Text="{Binding Message}" Style="{StaticResource Body}" Margin="0,4,0,8" Visibility="{Binding Message, Converter={StaticResource Vis}}"/>
+          <WrapPanel Visibility="{Binding CanDecide, Converter={StaticResource Vis}}">
+            <Button Style="{StaticResource Btn}" Content="{s:T ui.keep}" Command="{Binding KeepCommand}"/>
+            <Button Style="{StaticResource Btn}" Content="{s:T ui.undo}" Command="{Binding UndoCommand}"/>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding State}" Value="Applying"><Setter TargetName="C" Property="BorderBrush" Value="{StaticResource Overtone}"/></DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="Superseded"><Setter TargetName="C" Property="Opacity" Value="0.6"/></DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type v:RecordItem}">
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="{Binding Title}" Style="{StaticResource Head}"/>
+          <ItemsControl ItemsSource="{Binding Plan.Effects}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat=• {0}}" Style="{StaticResource Body}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          <ItemsControl ItemsSource="{Binding Plan.Blockers}" Margin="0,6,0,0"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{StaticResource Orange}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          <TextBlock Text="{s:T ui.recordBlocked}" Style="{StaticResource Small}" Margin="0,4,0,0" Visibility="{Binding HasBlockers, Converter={StaticResource Vis}}"/>
+          <WrapPanel Margin="0,8,0,0" Visibility="{Binding IsOpen, Converter={StaticResource Vis}}">
+            <Button Style="{StaticResource Primary}" Content="{s:T ui.recordAllow}" Command="{Binding AllowCommand}"/>
+            <Button Style="{StaticResource Btn}" Content="{s:T ui.cancel}" Command="{Binding DeclineCommand}"/>
+          </WrapPanel>
+          <DockPanel Margin="0,8,0,0" Visibility="{Binding IsRecording, Converter={StaticResource Vis}}">
+            <Button DockPanel.Dock="Right" Style="{StaticResource Btn}" Margin="10,0,0,0" Content="{s:T ui.recordCancel}" Command="{Binding CancelCommand}"/>
+            <ProgressBar Maximum="1" Value="{Binding Progress}" Foreground="{StaticResource Overtone}" VerticalAlignment="Center" Height="4"/>
+          </DockPanel>
+          <TextBlock Text="{Binding Message}" Style="{StaticResource Body}" Margin="0,6,0,0" Visibility="{Binding Message, Converter={StaticResource Vis}}"/>
+          <ItemsControl ItemsSource="{Binding Problems}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{StaticResource Orange}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type v:ScreenActionItem}">
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="{Binding Target}" Style="{StaticResource Head}"/>
+          <TextBlock Text="{Binding Reason}" Style="{StaticResource Body}" Margin="0,0,0,6"/>
+          <Image Source="{Binding Image}" MaxHeight="300" HorizontalAlignment="Left" Margin="0,0,0,8"/>
+          <WrapPanel Visibility="{Binding IsOpen, Converter={StaticResource Vis}}">
+            <Button Style="{StaticResource Primary}" Content="{s:T ui.approveClick}" Command="{Binding ApproveCommand}"/>
+            <Button Style="{StaticResource Btn}" Content="{s:T ui.cancel}" Command="{Binding DeclineCommand}"/>
+          </WrapPanel>
+          <TextBlock Text="{Binding Message}" Style="{StaticResource Body}"/>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </Window.Resources>
+
+  <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="2"/><RowDefinition/></Grid.RowDefinitions>
+
+    <DockPanel Margin="18,10,12,10">
+      <Image x:Name="Logo" Height="26" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Overtone Pilot"/>
+      <TextBlock Text="Overtone Pilot" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,20,0"/>
+      <Button DockPanel.Dock="Right" x:Name="MenuBtn" Style="{StaticResource Link}" Click="OnMenu" ToolTip="{s:T ui.menu}" AutomationProperties.Name="{s:T ui.menu}" Padding="10,6">
+        <Button.ContextMenu><ContextMenu x:Name="Menu">
+          <MenuItem Header="{s:T ui.tracks}" Command="{Binding ToggleLeftCommand}"/>
+          <MenuItem Header="{s:T ui.panel}" Command="{Binding ShowPaneCommand}" CommandParameter="0"/>
+          <MenuItem Header="{s:T ui.tabHistory}" Command="{Binding ShowPaneCommand}" CommandParameter="1"/>
+          <MenuItem Header="{s:T ui.tabLibrary}" Command="{Binding ShowPaneCommand}" CommandParameter="2"/>
+          <Separator/>
+          <MenuItem Header="{s:T ui.readOnly}" IsCheckable="True" IsChecked="{Binding IsInspectMode}"/>
+          <MenuItem Header="{s:T ui.topmost}" IsCheckable="True" IsChecked="{Binding IsTopmost}"/>
+          <Separator/>
+          <MenuItem Header="{s:T ui.newChat}" Command="{Binding NewChatCommand}"/>
+          <MenuItem Header="{s:T ui.settings}" Command="{Binding OpenSettingsCommand}"/>
+        </ContextMenu></Button.ContextMenu>
+        <TextBlock Style="{StaticResource Icon}" Text="&#xE700;" FontSize="16"/>
+      </Button>
+      <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Command="{Binding ConnectCommand}" VerticalAlignment="Center" ToolTip="{Binding StatusDetail}">
+        <StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,7,0" Style="{StaticResource Dot}" Tag="{Binding SetOk}"/><TextBlock Text="{Binding StatusText}" Foreground="{StaticResource Muted}" MaxWidth="320" TextTrimming="CharacterEllipsis"/></StackPanel>
+      </Button>
+      <Border/>
+    </DockPanel>
+    <Border Grid.Row="1" Background="{StaticResource Overtone}"/>
+
+    <Grid Grid.Row="2">
+      <Grid.ColumnDefinitions><ColumnDefinition x:Name="LeftCol" Width="0"/><ColumnDefinition/><ColumnDefinition x:Name="RightCol" Width="0"/></Grid.ColumnDefinitions>
+
+      <Grid Grid.Column="1">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+
+        <!-- Hedef, kısıt ve kilitler yalnız varsa görünür -->
+        <StackPanel Margin="24,14,24,0" MaxWidth="760" Visibility="{Binding HasContext, Converter={StaticResource Vis}}">
+          <DockPanel Visibility="{Binding Goal, Converter={StaticResource Vis}}">
+            <TextBlock Text="{s:T ui.goal}" Foreground="{StaticResource Muted}" Width="64" VerticalAlignment="Center"/>
+            <TextBox Text="{Binding Goal, UpdateSourceTrigger=LostFocus}" Template="{StaticResource PlainText}" Foreground="{StaticResource Text}" CaretBrush="{StaticResource Text}" TextWrapping="Wrap" AutomationProperties.Name="{s:T ui.goal}"/>
+          </DockPanel>
+          <DockPanel Margin="0,4,0,0" Visibility="{Binding Constraints.Count, Converter={StaticResource Vis}}">
+            <TextBlock Text="{s:T ui.constraints}" Foreground="{StaticResource Muted}" Width="64" Margin="0,3,0,0"/>
+            <ItemsControl ItemsSource="{Binding Constraints}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate><Border Background="{StaticResource Raised}" CornerRadius="11" Padding="10,2,3,2" Margin="0,0,6,4"><DockPanel><Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="✕" Padding="5,0" ToolTip="{s:T ui.remove}" AutomationProperties.Name="{s:T ui.remove}" CommandParameter="{Binding}" Command="{Binding DataContext.RemoveConstraintCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/><TextBlock Text="{Binding}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/></DockPanel></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          </DockPanel>
+          <DockPanel Margin="0,4,0,0" Visibility="{Binding LockedTracks.Count, Converter={StaticResource Vis}}">
+            <TextBlock Text="{s:T ui.locked}" Foreground="{StaticResource Muted}" Width="64" Margin="0,3,0,0"/>
+            <ItemsControl ItemsSource="{Binding LockedTracks}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate><Border Background="{StaticResource Raised}" CornerRadius="11" Padding="10,2,3,2" Margin="0,0,6,4"><DockPanel><Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="✕" Padding="5,0" ToolTip="{s:T ui.unlock}" AutomationProperties.Name="{s:T ui.unlock}" CommandParameter="{Binding}" Command="{Binding DataContext.UnlockCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/><TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" MaxWidth="200" TextTrimming="CharacterEllipsis"/></DockPanel></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          </DockPanel>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="380" Margin="24" Visibility="{Binding IsEmpty, Converter={StaticResource Vis}}">
+          <TextBlock Text="{s:T ui.welcome}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,18"/>
+          <Button Style="{StaticResource Primary}" Content="{Binding StartText}" Command="{Binding StartCommand}" Padding="26,9" Margin="0,0,0,8" HorizontalAlignment="Center"/>
+          <Button x:Name="SecondWav" Style="{StaticResource Link}" Content="{s:T ui.startOpenWav}" Command="{Binding OpenAudioCommand}" HorizontalAlignment="Center" FontSize="13"/>
+          <Button x:Name="SecondConnect" Style="{StaticResource Link}" Content="{s:T ui.startConnect}" Command="{Binding ConnectCommand}" HorizontalAlignment="Center" FontSize="13"/>
+        </StackPanel>
+        <ScrollViewer Grid.Row="1" x:Name="ChatScroll" VerticalScrollBarVisibility="Auto" Padding="24,18" Focusable="False">
+          <ItemsControl ItemsSource="{Binding Chat}" MaxWidth="760"/>
+        </ScrollViewer>
+
+        <!-- A/B çalar, ses yüklüyken her genişlikte burada -->
+        <StackPanel Grid.Row="2" MaxWidth="760" Margin="24,6" Visibility="{Binding Audio.IsLoaded, Converter={StaticResource Vis}}">
+          <DockPanel>
+            <Button Style="{StaticResource Btn}" Command="{Binding Audio.TogglePlayCommand}" x:Name="PlayBtn" MinWidth="84"/>
+            <StackPanel Orientation="Horizontal" Margin="0,0,8,0" Visibility="{Binding Audio.HasPair, Converter={StaticResource Vis}}">
+              <RadioButton Style="{StaticResource Seg}" Content="A" ToolTip="{s:T ui.listenA}" AutomationProperties.Name="{s:T ui.listenA}" x:Name="SegA" GroupName="ab" Command="{Binding Audio.PlayACommand}"/>
+              <RadioButton Style="{StaticResource Seg}" Content="B" ToolTip="{s:T ui.listenB}" AutomationProperties.Name="{s:T ui.listenB}" x:Name="SegB" GroupName="ab" Command="{Binding Audio.PlayBCommand}"/>
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Audio.PositionText}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+            <Slider Maximum="{Binding Audio.Duration}" Value="{Binding Audio.Position}" VerticalAlignment="Center" IsMoveToPointEnabled="True" AutomationProperties.Name="{s:T ui.position}"/>
+          </DockPanel>
+          <TextBlock Text="{Binding Audio.MatchNote}" Style="{StaticResource Small}" Margin="2,4,0,0" Visibility="{Binding Audio.HasPair, Converter={StaticResource Vis}}"/>
+        </StackPanel>
+
+        <!-- Mesaj -->
+        <StackPanel Grid.Row="3" MaxWidth="760" Margin="24,6,24,16">
+          <ProgressBar IsIndeterminate="{Binding IsBusy}" Foreground="{StaticResource Overtone}" Background="Transparent" Height="2" Margin="14,0,14,6" Visibility="{Binding IsBusy, Converter={StaticResource Vis}}"/>
+          <TextBlock Text="{Binding BusyText}" Style="{StaticResource Small}" Margin="14,0,0,6" Visibility="{Binding BusyText, Converter={StaticResource Vis}}"/>
+          <Border Visibility="{Binding ManualOpen, Converter={StaticResource Vis}}" Style="{StaticResource Card}" Margin="0,0,0,8">
+            <StackPanel>
+              <WrapPanel>
+                <ComboBox ItemsSource="{Binding Tracks}" SelectedItem="{Binding ManualTrack}" DisplayMemberPath="Name" Width="200" Margin="0,0,8,6" AutomationProperties.Name="{s:T ui.track}"/>
+                <ComboBox SelectedIndex="{Binding ManualKind}" Width="150" Margin="0,0,8,6" AutomationProperties.Name="{s:T ui.manualKind}"><ComboBoxItem Content="{s:T kind.TrackVolume}"/><ComboBoxItem Content="{s:T kind.TrackPan}"/><ComboBoxItem Content="{s:T kind.TrackMute}"/><ComboBoxItem Content="{s:T kind.DeviceParameter}"/></ComboBox>
+                <StackPanel x:Name="DevicePick" Orientation="Horizontal" Visibility="Collapsed">
+                  <ComboBox ItemsSource="{Binding ManualDevices}" SelectedItem="{Binding ManualDevice}" DisplayMemberPath="Name" Width="140" Margin="0,0,8,6" AutomationProperties.Name="{s:T ui.device}"/>
+                  <ComboBox ItemsSource="{Binding ManualParameters}" SelectedItem="{Binding ManualParameter}" DisplayMemberPath="Name" Width="170" Margin="0,0,8,6" AutomationProperties.Name="{s:T ui.parameter}"/>
+                </StackPanel>
+                <TextBox Text="{Binding ManualValue, UpdateSourceTrigger=PropertyChanged}" Width="100" Margin="0,0,8,6" ToolTip="{s:T ui.newValue}" AutomationProperties.Name="{s:T ui.newValue}"/>
+                <Button Style="{StaticResource Btn}" Content="{s:T ui.prepare}" Command="{Binding ProposeManualCommand}" Margin="0,0,8,6"/>
+              </WrapPanel>
+              <TextBlock Text="{Binding ManualCurrent}" Style="{StaticResource Small}"/>
+              <TextBlock Text="{Binding ManualError}" TextWrapping="Wrap" Foreground="{StaticResource Orange}" Visibility="{Binding ManualError, Converter={StaticResource Vis}}"/>
+            </StackPanel>
+          </Border>
+          <Border Background="{StaticResource Raised}" CornerRadius="18" Padding="8,8">
+            <StackPanel>
+              <StackPanel Orientation="Horizontal" Margin="10,0,0,4" Visibility="{Binding HasFrame, Converter={StaticResource Vis}}"><TextBlock Text="{Binding FrameText}" FontSize="12" VerticalAlignment="Center"/><Button Style="{StaticResource Link}" Content="✕" Command="{Binding RemoveFrameCommand}" ToolTip="{s:T ui.remove}" AutomationProperties.Name="{s:T ui.remove}"/></StackPanel>
+              <Grid Margin="10,2,10,6">
+                <TextBox x:Name="Input" Text="{Binding Draft, UpdateSourceTrigger=PropertyChanged}" Template="{StaticResource PlainText}" Foreground="{StaticResource Text}" CaretBrush="{StaticResource Text}" FontSize="14" TextWrapping="Wrap" AcceptsReturn="True" MaxHeight="120" PreviewKeyDown="OnInputKey" AutomationProperties.Name="{s:T ui.message}"/>
+                <TextBlock Text="{s:T ui.messageHint}" FontSize="14" Foreground="{StaticResource Muted}" IsHitTestVisible="False" TextTrimming="CharacterEllipsis" Visibility="{Binding Draft, Converter={StaticResource Hid}}"/>
+              </Grid>
+              <DockPanel>
+                <Button x:Name="AddBtn" Style="{StaticResource Link}" Click="OnMenu" Padding="9,6" ToolTip="{s:T ui.add}" AutomationProperties.Name="{s:T ui.add}">
+                  <Button.ContextMenu><ContextMenu>
+                    <MenuItem Header="{s:T ui.startOpenWav}" Command="{Binding OpenAudioCommand}"/>
+                    <MenuItem Header="{s:T ui.screen}" Command="{Binding OpenScreenCommand}"/>
+                    <MenuItem Header="{s:T ui.manual}" IsCheckable="True" IsChecked="{Binding ManualOpen}"/>
+                  </ContextMenu></Button.ContextMenu>
+                  <TextBlock Style="{StaticResource Icon}" Text="&#xE710;"/>
+                </Button>
+                <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="{s:T ui.send}" Command="{Binding SendCommand}" Margin="0" Visibility="{Binding IsBusy, Converter={StaticResource Hid}}"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="{s:T ui.stop}" Command="{Binding StopCommand}" Margin="0" ToolTip="Esc" Background="{StaticResource Text}" Foreground="{StaticResource Bg}" Visibility="{Binding IsBusy, Converter={StaticResource Vis}}"/>
+                <ToggleButton x:Name="SectionBtn" Style="{StaticResource Row}" ToolTip="{s:T ui.pickSection}" AutomationProperties.Name="{s:T ui.pickSection}" HorizontalAlignment="Left"><TextBlock Text="{Binding SectionButton}" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,10,0" TextTrimming="CharacterEllipsis"/></ToggleButton>
+              </DockPanel>
+              <Popup PlacementTarget="{Binding ElementName=SectionBtn}" Placement="Top" StaysOpen="False" IsOpen="{Binding IsChecked, ElementName=SectionBtn}" AllowsTransparency="True">
+                <Border Background="{StaticResource Raised}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="14" Width="300" TextElement.Foreground="{StaticResource Text}">
+                  <StackPanel>
+                    <ListBox ItemsSource="{Binding Sections}" SelectionChanged="OnSectionPicked" MaxHeight="220" AutomationProperties.Name="{s:T ui.pickSection}"><ListBox.ItemTemplate><DataTemplate DataType="{x:Type live:Section}"><TextBlock Text="{Binding Label}"/></DataTemplate></ListBox.ItemTemplate></ListBox>
+                    <WrapPanel Margin="0,8,0,0"><TextBlock Text="{s:T ui.bars}" VerticalAlignment="Center" Margin="0,0,8,0"/><TextBox Width="60" Text="{Binding FirstBar, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{s:T ui.firstBar}"/><TextBlock Text="–" Margin="5,0" VerticalAlignment="Center"/><TextBox Width="60" Text="{Binding LastBar, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" AutomationProperties.Name="{s:T ui.lastBar}"/><Button Style="{StaticResource Btn}" Margin="0" Content="{s:T ui.use}" Command="{Binding PickBarsCommand}"/></WrapPanel>
+                    <TextBlock Text="{Binding SectionError}" Foreground="{StaticResource Orange}" TextWrapping="Wrap" Visibility="{Binding SectionError, Converter={StaticResource Vis}}"/>
+                    <Button Style="{StaticResource Link}" Content="{s:T ui.clearSection}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding PickSectionCommand}" Visibility="{Binding Section, Converter={StaticResource Vis}}"/>
+                  </StackPanel>
+                </Border>
+              </Popup>
+            </StackPanel>
+          </Border>
+          <TextBlock Text="{Binding ModeText}" Style="{StaticResource Small}" Margin="14,6,0,0" Visibility="{Binding IsInspectMode, Converter={StaticResource Vis}}"/>
+          <TextBlock Text="{Binding AssetNotice}" Style="{StaticResource Small}" Foreground="{StaticResource Orange}" Margin="14,6,0,0" Visibility="{Binding AssetNotice, Converter={StaticResource Vis}}"/>
+        </StackPanel>
+      </Grid>
+
+      <!-- Kanallar -->
+      <Border x:Name="LeftPanel" Background="{StaticResource Bg}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0" Padding="14,14,8,8" Visibility="{Binding LeftOpen, Converter={StaticResource Vis}}">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,6,10"><Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="✕" Command="{Binding ToggleLeftCommand}" AutomationProperties.Name="{s:T ui.closePanel}" ToolTip="{s:T ui.closePanel}"/><TextBlock Text="{s:T ui.tracks}" Style="{StaticResource Head}" Margin="0"/></DockPanel>
+          <Grid DockPanel.Dock="Top" Margin="0,0,6,8"><TextBox Text="{Binding TrackFilter, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{s:T ui.searchTracks}"/><TextBlock Text="{s:T ui.searchTracks}" Margin="12,0" Foreground="{StaticResource Muted}" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="{Binding TrackFilter, Converter={StaticResource Hid}}"/></Grid>
+          <TextBlock DockPanel.Dock="Top" Text="{s:T ui.noTracks}" Style="{StaticResource Small}" Visibility="{Binding Tracks.Count, Converter={StaticResource Hid}}"/>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <ItemsControl ItemsSource="{Binding Tracks}" Margin="0,0,6,0">
+              <ItemsControl.ItemTemplate><DataTemplate DataType="{x:Type v:TrackItem}">
+                <DockPanel Visibility="{Binding IsVisible, Converter={StaticResource Vis}}">
+                  <ToggleButton DockPanel.Dock="Right" Style="{StaticResource LockToggle}" IsChecked="{Binding IsLocked}" VerticalAlignment="Top" Height="31" ToolTip="{s:T ui.lockHint}" AutomationProperties.Name="{Binding Name, StringFormat={s:T ui.lockName}}"/>
+                  <ToggleButton Style="{StaticResource Row}" IsChecked="{Binding IsSelected}" AutomationProperties.Name="{Binding Name, StringFormat={s:T ui.selectName}}">
+                    <StackPanel>
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                      <TextBlock Text="{Binding Notes}" Style="{StaticResource Small}" FontSize="11" Visibility="{Binding Notes, Converter={StaticResource Vis}}"/>
+                      <ItemsControl ItemsSource="{Binding Devices}" Margin="0,3,0,0" Visibility="{Binding IsSelected, Converter={StaticResource Vis}}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Small}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                    </StackPanel>
+                  </ToggleButton>
+                </DockPanel>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+
+      <!-- Sağda tek panel: ses, geçmiş veya kaynaklar -->
+      <Border Grid.Column="2" x:Name="RightPanel" Background="{StaticResource Bg}" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0" Visibility="{Binding RightOpen, Converter={StaticResource Vis}}">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="18,14,12,4"><Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="✕" Command="{Binding ClosePaneCommand}" AutomationProperties.Name="{s:T ui.closePanel}" ToolTip="{s:T ui.closePanel}"/><TextBlock Text="{Binding PaneTitle}" Style="{StaticResource Head}" Margin="0"/></DockPanel>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,8,18,18" Focusable="False">
+            <Grid>
+              <StackPanel Visibility="{Binding IsAudioPane, Converter={StaticResource Vis}}">
+                <ListBox ItemsSource="{Binding Audio.Items}" SelectedItem="{Binding Audio.Selected}" MaxHeight="170" Margin="0,0,0,10" Visibility="{Binding Audio.Items.Count, Converter={StaticResource Vis}}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Background="Transparent" BorderThickness="0">
+                  <ListBox.ItemTemplate><DataTemplate>
+                    <DockPanel><Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="✕" ToolTip="{s:T ui.removeFromList}" AutomationProperties.Name="{s:T ui.removeFromList}" CommandParameter="{Binding}" Command="{Binding DataContext.Audio.RemoveCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"/>
+                      <TextBlock Text="{Binding Badge}" FontWeight="SemiBold" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="{Binding Badge, Converter={StaticResource Vis}}"/>
+                      <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip="{Binding RangeNote}" VerticalAlignment="Center"/></DockPanel>
+                  </DataTemplate></ListBox.ItemTemplate>
+                </ListBox>
+                <WrapPanel>
+                  <Button Style="{StaticResource Btn}" Content="{s:T ui.startOpenWav}" Command="{Binding OpenAudioCommand}" Margin="0,0,8,8"/>
+                  <Button Style="{StaticResource Btn}" Content="{s:T ui.listen}" Command="{Binding Audio.PlaySelectedCommand}" Visibility="{Binding Audio.HasSelection, Converter={StaticResource Vis}}" Margin="0,0,8,8"/>
+                  <Button Style="{StaticResource Btn}" Content="{s:T ui.scan}" ToolTip="{s:T ui.scanHint}" Command="{Binding Audio.ScanCommand}" Visibility="{Binding Audio.HasSelection, Converter={StaticResource Vis}}" Margin="0,0,8,8"/>
+                </WrapPanel>
+                <ProgressBar IsIndeterminate="{Binding Audio.IsMeasuring}" Foreground="{StaticResource Overtone}" Background="Transparent" Height="2" Margin="0,0,0,6" Visibility="{Binding Audio.IsMeasuring, Converter={StaticResource Vis}}"/>
+                <TextBlock Text="{Binding Audio.Status}" Style="{StaticResource Small}" Margin="0,0,0,10"/>
+                <StackPanel Visibility="{Binding Audio.Metrics.Count, Converter={StaticResource Vis}}">
+                  <TextBlock Text="{Binding Audio.MeasuredRange}" Style="{StaticResource Small}" Margin="0,0,0,6"/>
+                  <ItemsControl ItemsSource="{Binding Audio.Metrics}"><ItemsControl.ItemTemplate><DataTemplate>
+                    <DockPanel Margin="0,3"><TextBlock DockPanel.Dock="Right" TextAlignment="Right"><Run Text="{Binding Value, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding Unit, Mode=OneWay}" Foreground="{StaticResource Muted}"/></TextBlock><TextBlock Text="{Binding Name}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/></DockPanel>
+                  </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                  <TextBlock Text="{Binding Audio.ScanText}" Style="{StaticResource Body}" Margin="0,10,0,0" Visibility="{Binding Audio.ScanText, Converter={StaticResource Vis}}"/>
+                  <Expander Header="{s:T ui.bands}" Margin="0,12,0,0">
+                    <ItemsControl ItemsSource="{Binding Audio.Bands}"><ItemsControl.ItemTemplate><DataTemplate>
+                      <StackPanel Margin="0,4"><DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Value}"/><TextBlock Text="{Binding Name}" ToolTip="{Binding Hz}" Foreground="{StaticResource Muted}"/></DockPanel>
+                        <Border Background="{StaticResource Line}" Height="3" CornerRadius="2" Margin="0,3,0,0"><Border Background="{StaticResource Text}" CornerRadius="2" RenderTransformOrigin="0,0.5"><Border.RenderTransform><ScaleTransform ScaleX="{Binding Level}"/></Border.RenderTransform></Border></Border></StackPanel>
+                    </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                  </Expander>
+                </StackPanel>
+                <Expander Header="{s:T ui.measureOptions}" Margin="0,8,0,0" Visibility="{Binding Audio.HasSelection, Converter={StaticResource Vis}}">
+                  <StackPanel>
+                    <DockPanel Margin="0,0,0,6"><TextBlock Text="{s:T ui.role}" Width="100" VerticalAlignment="Center"/><ComboBox ItemsSource="{Binding Audio.Roles}" DisplayMemberPath="Name" SelectedValuePath="Role" SelectedValue="{Binding Audio.Selected.Role}" AutomationProperties.Name="{s:T ui.role}"/></DockPanel>
+                    <DockPanel Margin="0,0,0,6"><TextBlock Text="{s:T ui.startSec}" Width="100" VerticalAlignment="Center"/><TextBox Text="{Binding Audio.Selected.StartText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{s:T ui.startSec}"/></DockPanel>
+                    <DockPanel Margin="0,0,0,8"><TextBlock Text="{s:T ui.lengthSec}" Width="100" VerticalAlignment="Center"/><TextBox Text="{Binding Audio.SecondsText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{s:T ui.lengthSec}"/></DockPanel>
+                    <Button Style="{StaticResource Btn}" Content="{s:T ui.measure}" Command="{Binding Audio.MeasureCommand}" HorizontalAlignment="Left"/>
+                  </StackPanel>
+                </Expander>
+                <Border Height="1" Background="{StaticResource Line}" Margin="0,18"/>
+                <TextBlock Text="{s:T ui.abTitle}" Style="{StaticResource Head}"/>
+                <TextBlock Text="{s:T ui.abHint}" Style="{StaticResource Small}" Margin="0,0,0,10"/>
+                <WrapPanel><Button Style="{StaticResource Btn}" Content="{s:T ui.recordA}" Command="{Binding RecordBeforeCommand}" Margin="0,0,8,8"/><Button Style="{StaticResource Btn}" Content="{s:T ui.recordB}" Command="{Binding RecordAfterCommand}" Margin="0,0,8,8"/><Button Style="{StaticResource Btn}" Content="{s:T ui.compare}" Command="{Binding Audio.CompareCommand}" Margin="0,0,8,8"/></WrapPanel>
+                <TextBlock Text="{Binding Audio.PairNote}" Style="{StaticResource Small}" Margin="0,2,0,6" Visibility="{Binding Audio.PairNote, Converter={StaticResource Vis}}"/>
+                <StackPanel Visibility="{Binding Audio.Deltas.Count, Converter={StaticResource Vis}}">
+                  <CheckBox IsChecked="{Binding Audio.MatchLoudness}" Content="{s:T ui.matchLoudness}" Margin="0,0,0,8"/>
+                  <DockPanel Margin="0,0,0,4"><TextBlock DockPanel.Dock="Right" Width="78" TextAlignment="Right" Text="{s:T ui.matched}" Style="{StaticResource Small}"/><TextBlock DockPanel.Dock="Right" Width="78" TextAlignment="Right" Text="{s:T ui.raw}" Style="{StaticResource Small}"/><TextBlock Text="{s:T ui.deltaHead}" Style="{StaticResource Small}"/></DockPanel>
+                  <ItemsControl ItemsSource="{Binding Audio.Deltas}"><ItemsControl.ItemTemplate><DataTemplate>
+                    <DockPanel Margin="0,2"><TextBlock DockPanel.Dock="Right" Width="78" TextAlignment="Right" Text="{Binding Matched}"/><TextBlock DockPanel.Dock="Right" Width="78" TextAlignment="Right" Text="{Binding Raw}"/><TextBlock Text="{Binding Name}" Foreground="{StaticResource Muted}"/></DockPanel>
+                  </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                </StackPanel>
+              </StackPanel>
+
+              <StackPanel Visibility="{Binding IsHistoryPane, Converter={StaticResource Vis}}">
+                <TextBlock Text="{s:T ui.noHistory}" Style="{StaticResource Small}" Visibility="{Binding History.Count, Converter={StaticResource Hid}}"/>
+                <ItemsControl ItemsSource="{Binding History}"><ItemsControl.ItemTemplate><DataTemplate>
+                  <StackPanel Margin="0,0,0,14">
+                    <TextBlock Text="{Binding Target}" TextWrapping="Wrap"/><TextBlock Text="{Binding Change}" TextWrapping="Wrap"/><TextBlock Text="{Binding Detail}" Style="{StaticResource Small}"/><TextBlock Text="{Binding Note}" Style="{StaticResource Small}" Visibility="{Binding Note, Converter={StaticResource Vis}}"/>
+                    <Button Style="{StaticResource Btn}" HorizontalAlignment="Left" Margin="0,6,0,0" Content="{s:T ui.undo}" Visibility="{Binding CanUndo, Converter={StaticResource Vis}}" CommandParameter="{Binding}" Command="{Binding DataContext.UndoEntryCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+                  </StackPanel>
+                </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+              </StackPanel>
+
+              <StackPanel Visibility="{Binding IsLibraryPane, Converter={StaticResource Vis}}">
+                <TextBlock Text="{s:T ui.libraryHint}" Style="{StaticResource Small}" Margin="0,0,0,8"/>
+                <CheckBox IsChecked="{Binding HasRights}" Margin="0,0,0,8"><TextBlock Text="{s:T ui.rights}" TextWrapping="Wrap"/></CheckBox>
+                <Button Style="{StaticResource Btn}" Content="{s:T ui.addDocument}" Command="{Binding PickDocumentsCommand}" HorizontalAlignment="Left" IsEnabled="{Binding HasRights}"/>
+                <TextBlock Text="{Binding LibraryStatus}" Style="{StaticResource Small}" Margin="0,6"/>
+                <ItemsControl ItemsSource="{Binding Documents}"><ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="0,2"><Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="{s:T ui.delete}" ToolTip="{s:T ui.deleteDocHint}" CommandParameter="{Binding}" Command="{Binding DataContext.RemoveDocumentCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/><TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                <Border Height="1" Background="{StaticResource Line}" Margin="0,18"/>
+                <TextBlock Text="{s:T ui.preferences}" Style="{StaticResource Head}"/>
+                <TextBlock Text="{s:T ui.preferencesHint}" Style="{StaticResource Small}" Margin="0,0,0,8"/>
+                <TextBox Text="{Binding NewPreference, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AutomationProperties.Name="{s:T ui.preferences}"/>
+                <Button Style="{StaticResource Btn}" Content="{s:T ui.save}" Command="{Binding SavePreferenceCommand}" HorizontalAlignment="Left" Margin="0,8,0,8"/>
+                <ItemsControl ItemsSource="{Binding Preferences}"><ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="0,2"><Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="{s:T ui.delete}" CommandParameter="{Binding}" Command="{Binding DataContext.DeletePreferenceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/><Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="{s:T ui.edit}" CommandParameter="{Binding}" Command="{Binding DataContext.EditPreferenceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/><TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+              </StackPanel>
+            </Grid>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>
