@@ -19,6 +19,7 @@ public static partial class PayloadBuilder
         parts.Add(new("izinler", $"yazma: {(t.Mode == PilotMode.Plan && t.Session is not null ? "öneri hazırlanabilir, uygulama kullanıcı onayına bağlı" : "kapalı")}\nkayıt: yalnız kullanıcı başlatır\nkilitli kanallar: {Or(string.Join(", ", t.LockedTrackIds.Select(ShortId)))}"));
         parts.Add(new("proje_verisi", Project(t)));
         parts.Add(new("olcumler", Measurements(t)));
+        if (t.LastResults.Count > 0) parts.Add(new("son_islem", string.Join("\n", t.LastResults.Select(Clean))));
         if (t.Passages.Count > 0) parts.Add(new("kaynak_alintilari", string.Join("\n\n", t.Passages.Select(p => $"[{p.SourceId}] {Clean(p.Citation)}\n{Clean(p.Text)}"))));
         if (t.Screen is { } s) parts.Add(new("ekran", $"tek kare: {Clean(s.WindowTitle)}, {s.Width}x{s.Height} piksel, görüntü ekte"));
         parts.Add(new("kullanici_mesaji", Clean(t.Message)));

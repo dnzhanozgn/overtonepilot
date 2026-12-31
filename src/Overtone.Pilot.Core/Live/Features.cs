@@ -38,7 +38,7 @@ public static class FeatureTable
                 Feature.Record => Tool("record_section") ?? Protocol() ?? Capability("recording_sample_bounds") ?? Capability("confirmed_transport") ?? Capability("stable_track_guards"),
                 Feature.TrackWrite => Tool("set_track_settings") ?? Protocol() ?? Capability("stable_track_guards") ?? Capability("operation_receipts"),
                 Feature.DeviceWrite => Tool("set_device_parameter") ?? Protocol() ?? Capability("operation_receipts"),
-                Feature.InsertDevice => live.Capabilities.Contains("device_assembly") ? L.T("feature.insertOutOfScope") : L.F("feature.insertNeeds123", live.LiveVersion),
+                Feature.InsertDevice => Tool("load_browser_item", "browse_library") ?? Protocol(),
                 Feature.NativeSave => L.F("feature.saveManual", live.LiveVersion),
                 _ => null,
             };

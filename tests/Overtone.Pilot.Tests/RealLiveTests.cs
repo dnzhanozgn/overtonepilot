@@ -1,4 +1,7 @@
+using System.Text.Json.Nodes;
+using Overtone.Pilot.Core.Assistant;
 using Overtone.Pilot.Core.Audio;
+using Overtone.Pilot.Core.Execution;
 using Overtone.Pilot.Core.Infrastructure;
 using Overtone.Pilot.Core.Live;
 using Xunit.Abstractions;
@@ -28,7 +31,7 @@ public sealed class RealLiveTests(ITestOutputHelper output)
         foreach (var f in c.Features) output.WriteLine($"{f.Feature}: {f.Enabled} {f.Reason}");
         Assert.StartsWith("11.", s.LiveVersion);
         Assert.NotEmpty(n.Tracks);
-        Assert.False(c.Features.Single(f => f.Feature == Feature.InsertDevice).Enabled);
+        Assert.True(c.Features.Single(f => f.Feature == Feature.InsertDevice).Enabled);
 
         var clips = 0;
         foreach (var t in n.Tracks.Take(6))
@@ -47,5 +50,51 @@ public sealed class RealLiveTests(ITestOutputHelper output)
         output.WriteLine($"Arrangement klibi toplamı: {clips}");
         var plan = await new RecordingService(c.Gateway!).PrepareAsync(Section.FromLoop(s), c.Features, default);
         output.WriteLine("Kayıt engelleri: " + string.Join(" | ", plan.Blockers));
+    }
+
+    /// <summary>Planlar gerçek sunucunun şemaları, tarayıcısı ve açık setiyle denetlenir; hiçbiri uygulanmaz.</summary>
+    [LiveFact]
+    public async Task Aranje_ve_mastering_planlari_acik_sette_yalniz_denetlenir()
+    {
+        await using var c = new LiveConnection(async (p, ct) => await McpProcessHost.StartAsync(p, new PilotLog(null), ct), () => LiveInstallation.FindServer(null), new PilotLog(null));
+        Assert.True(await c.RefreshAsync(default), c.Status.ToString());
+        var g = c.Gateway!;
+        var devices = new DeviceCatalog(g);
+        var planner = new ActionPlanner(g, new LockBook(), new HandleBook(), devices);
+        var reads = new LiveReads(g, new HandleBook(), devices, planner);
+        var before = await g.GetSnapshotAsync(default);
+
+        foreach (var name in new[] { "EQ Eight", "Glue Compressor", "Limiter", "Utility", "Drift", "Drum Rack", "Compressor", "Reverb" })
+            Assert.True((await devices.GetAsync(default)).ContainsKey(name), name);
+        output.WriteLine($"{(await devices.GetAsync(default)).Count} yerleşik cihaz");
+
+        static DraftAction A(string tool, string args) => new(tool, (JsonObject)JsonNode.Parse(args)!, "");
+        var at = before.Tracks.Count;
+        foreach (var plan in new DraftAction[][]
+        {
+            [
+                A("load_browser_item", """{"uri":"device:EQ Eight","track_type":"master"}"""),
+                A("load_browser_item", """{"uri":"device:Glue Compressor","track_type":"master"}"""),
+                A("load_browser_item", """{"uri":"device:Limiter","track_type":"master"}"""),
+            ],
+            [
+                A("create_track", """{"kind":"midi","name":"Pad"}"""),
+                A("load_browser_item", $$"""{"uri":"device:Drift","track_index":{{at}}}"""),
+                A("write_clip_notation", $$"""{"track_index":{{at}},"clip_index":0,"notation":"1|1 C3","length":16}"""),
+                A("duplicate_to_arrangement", $$"""{"track_index":{{at}},"clip_index":0,"destination_time":32}"""),
+                A("set_track_settings", """{"track_index":0,"mute":true}"""),
+                A("set_session_settings", """{"tempo":124}"""),
+            ],
+        })
+        {
+            var text = await reads.CheckAsync(plan, default);
+            output.WriteLine(text);
+            Assert.DoesNotContain("HATA", text);
+        }
+        Assert.Contains("KULLANILAMAZ", await reads.CheckAsync([A("move_device", "{}")], default) is { } t && t.Contains("HATA") ? await reads.CatalogAsync([], default) : "");
+
+        var after = await g.GetSnapshotAsync(default);
+        Assert.Equal(before.Tracks.Select(t => t.Id), after.Tracks.Select(t => t.Id));
+        Assert.Equal(c.Session!.Tempo, (await g.GetSessionAsync(default)).Tempo);
     }
 }

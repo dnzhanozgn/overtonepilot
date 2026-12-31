@@ -30,15 +30,29 @@ public sealed class ThemeTests(ITestOutputHelper output)
     private static bool IsBlue(Color c) => c.A > 0 && c.B > c.R + 24 && c.G >= c.R && c.B > c.G;
 }
 
+/// <summary>WPF testleri için tek arayüz iş parçacığı; Application süreçte bir tane olabildiğinden paylaşılır.</summary>
 internal static class Sta
 {
-    public static void Run(Action a)
+    private static readonly Lazy<System.Windows.Threading.Dispatcher> Ui = new(() =>
     {
-        Exception? error = null;
-        var t = new Thread(() => { try { a(); } catch (Exception e) { error = e; } });
+        var ready = new TaskCompletionSource<System.Windows.Threading.Dispatcher>();
+        var t = new Thread(() => { ready.SetResult(System.Windows.Threading.Dispatcher.CurrentDispatcher); System.Windows.Threading.Dispatcher.Run(); }) { IsBackground = true };
         t.SetApartmentState(ApartmentState.STA);
         t.Start();
-        t.Join();
-        if (error is not null) throw new InvalidOperationException(error.Message, error);
+        return ready.Task.Result;
+    });
+
+    public static void Run(Action a) => Ui.Value.Invoke(a);
+    public static Task RunAsync(Func<Task> a) => Ui.Value.InvokeAsync(a).Task.Unwrap();
+
+    /// <summary>App.xaml'daki kaynaklar, uygulamanın açılış koduna girmeden.</summary>
+    public static void UseAppResources()
+    {
+        var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        if (app.Resources.Contains("Vis")) return;
+        foreach (var x in new[] { "/PresentationFramework.Fluent;component/Themes/Fluent.Dark.xaml", "/OvertonePilot;component/Themes/Dark.xaml" })
+            app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,," + x) });
+        app.Resources["Vis"] = new App.Services.Vis();
+        app.Resources["Hid"] = new App.Services.Vis { Invert = true };
     }
 }

@@ -11,7 +11,7 @@ namespace Overtone.Pilot.Core.Assistant;
 /// <summary>Claude API sağlayıcısı. Yalnız kullanıcının kaydettiği anahtarı kullanır; ortam değişkeni ve başka oturum okumaz.</summary>
 public sealed class ClaudeProvider(ICredentialStore credentials, Func<PilotSettings> settings, HttpClient? http = null) : IModelProvider
 {
-    private const int MaxToolRounds = 6;
+    private const int MaxToolRounds = 40;
     private readonly List<MessageParam> _history = [];
 
     public bool HasKey => !string.IsNullOrEmpty(credentials.Read());
@@ -99,10 +99,14 @@ public sealed class ClaudeProvider(ICredentialStore credentials, Func<PilotSetti
                 "read_track_devices" when Text("track_id") is { } id => (await tools.ReadTrackDevicesAsync(id, Int("device_index"), Text("query"), ct).ConfigureAwait(false), false),
                 "read_arrangement" when call.Input.TryGetValue("track_ids", out var ids) && ids.ValueKind == JsonValueKind.Array =>
                     (await tools.ReadArrangementAsync([.. ids.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!)], ct).ConfigureAwait(false), false),
+                "live_tools" => (await tools.CatalogAsync(call.Input.TryGetValue("names", out var names) && names.ValueKind == JsonValueKind.Array ? [.. names.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!)] : [], ct).ConfigureAwait(false), false),
+                "live_read" when Text("tool") is { } tool => (await tools.LiveReadAsync(tool, Text("arguments") ?? "", ct).ConfigureAwait(false), false),
+                "live_devices" => (await tools.DevicesAsync(ct).ConfigureAwait(false), false),
+                "check_actions" when Text("actions") is { } plan && System.Text.Json.Nodes.JsonNode.Parse(plan) is System.Text.Json.Nodes.JsonArray list => (await tools.CheckActionsAsync(ReplySchema.Actions(list), ct).ConfigureAwait(false), false),
                 _ => ("Geçersiz araç çağrısı.", true),
             };
         }
-        catch (Exception e) when (e is Live.LiveToolException or Mcp.McpException or InvalidOperationException) { return ("Okunamadı: " + PayloadBuilder.Clean(e.Message), true); }
+        catch (Exception e) when (e is Live.LiveToolException or Mcp.McpException or InvalidOperationException or JsonException or NullReferenceException or InvalidCastException) { return ("Okunamadı: " + PayloadBuilder.Clean(e.Message), true); }
     }
 
     private static Effort ParseEffort(string e) => e switch { "low" => Effort.Low, "high" => Effort.High, "max" => Effort.Max, _ => Effort.Medium };
@@ -134,7 +138,21 @@ public sealed class ClaudeProvider(ICredentialStore credentials, Func<PilotSetti
                 Required = ["track_ids"],
             },
         },
+        Extra("live_tools", "AbletonMCP araçlarının listesi. names boşsa bütün araçları tek satırla, doluysa o araçların tam açıklama ve şemasını verir. Bir planda kullanmadan önce aracın şemasını buradan oku.",
+            ("names", new { type = "array", items = new { type = "string" }, description = "Ayrıntısı istenen araç adları, en fazla 12" }, false)),
+        Extra("live_read", "Salt okunur bir AbletonMCP aracını çalıştırır: klipler, notalar, rack içi, eklentiler, tarayıcı araması, otomasyon ve benzeri. Tarayıcı adresleri item:N, dosyalar file:N olarak döner; bunları aynen kullan.",
+            ("tool", new { type = "string", description = "live_tools listesindeki okuyan araç" }, true), ("arguments", new { type = "string", description = "Araç argümanları, JSON nesnesi metni" }, true)),
+        Extra("live_devices", "Yüklenebilir yerleşik enstrüman ve efektlerin adları. Bunlar load_browser_item içinde uri: \"device:Ad\" ile yüklenir."),
+        Extra("check_actions", "Bir eylem planını yazmadan sınar: şema, kilit, kanal dizinleri, sürüm engelleri, üstüne yazma. Yanıtı vermeden önce planını burada denetle.",
+            ("actions", new { type = "string", description = "actions dizisi, JSON metni: [{\"tool\":\"…\",\"arguments\":\"{…}\",\"summary\":\"…\"}]" }, true)),
     ];
+
+    private static Tool Extra(string name, string description, params (string Name, object Schema, bool Required)[] fields) => new()
+    {
+        Name = name,
+        Description = description,
+        InputSchema = new() { Properties = fields.ToDictionary(f => f.Name, f => JsonSerializer.SerializeToElement(f.Schema)), Required = [.. fields.Where(f => f.Required).Select(f => f.Name)] },
+    };
 
     private static ModelException? Map(Exception e) => e switch
     {

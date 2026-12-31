@@ -60,7 +60,7 @@ public sealed class ConnectionTests
     public async Task Eksik_arac_yetenek_ve_eski_protokol_gerekceyle_kapanir()
     {
         var live = new FakeLive();
-        live.Tools = live.Tools.Where(t => t.Key != "record_section").ToDictionary();
+        live.Tools = live.Tools.Where(t => t.Key is not ("record_section" or "load_browser_item")).ToDictionary();
         live.Capabilities.Remove("stable_track_guards");
         var f = FeatureTable.Evaluate(live, await new LiveGateway(live).GetSessionAsync(default));
         foreach (var x in new[] { Feature.Record, Feature.TrackWrite, Feature.InsertDevice, Feature.NativeSave })

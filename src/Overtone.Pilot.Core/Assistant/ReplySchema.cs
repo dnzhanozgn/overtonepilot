@@ -18,7 +18,7 @@ public static class ReplySchema
         "section_question":{"anyOf":[{"type":"string"},{"type":"null"}]},
         "options":{"type":"array","items":{
           "type":"object","additionalProperties":false,
-          "required":["title","goal","section","basis","basis_kind","expected_effect","risk","verification","advice","source_ids","steps"],
+          "required":["title","goal","section","basis","basis_kind","expected_effect","risk","verification","advice","source_ids","steps","actions"],
           "properties":{
             "title":{"type":"string"},"goal":{"type":"string"},"section":{"type":"string"},"basis":{"type":"string"},
             "basis_kind":{"type":"string","enum":["session_data","measurement","user_heard","source_quote","hypothesis"]},
@@ -37,7 +37,10 @@ public static class ReplySchema
                 "device_index":{"anyOf":[{"type":"integer"},{"type":"null"}]},
                 "parameter_index":{"anyOf":[{"type":"integer"},{"type":"null"}]},
                 "parameter_name":{"anyOf":[{"type":"string"},{"type":"null"}]}
-              }}}
+              }}},
+            "actions":{"type":"array","items":{
+              "type":"object","additionalProperties":false,"required":["tool","arguments","summary"],
+              "properties":{"tool":{"type":"string"},"arguments":{"type":"string"},"summary":{"type":"string"}}}}
           }}},
         "screen_action":{"anyOf":[{"type":"null"},{
           "type":"object","additionalProperties":false,"required":["x","y","target","reason"],
@@ -60,7 +63,7 @@ public static class ReplySchema
                 [.. ((JsonArray)o["options"]!).Take(3).Select(x => (JsonObject)x!).Select(x => new DraftProposal(
                     Req(x, "title"), Req(x, "goal"), Req(x, "section"), Req(x, "basis"), Req(x, "basis_kind"), Req(x, "expected_effect"), Req(x, "risk"), Req(x, "verification"), Blank((string?)x["advice"]),
                     [.. ((JsonArray)x["steps"]!).Select(s => (JsonObject)s!).Select(s => new DraftStep(Req(s, "kind"), Req(s, "track_id"), (double?)s["new_value"], Blank((string?)s["new_display"]), (int?)s["send_index"], (int?)s["device_index"], (int?)s["parameter_index"], Blank((string?)s["parameter_name"])))],
-                    [.. ((JsonArray)x["source_ids"]!).Select(s => (string)s!)]))],
+                    [.. ((JsonArray)x["source_ids"]!).Select(s => (string)s!)]) { Actions = Actions((JsonArray)x["actions"]!) })],
                 o["screen_action"] is JsonObject a ? new((int)a["x"]!, (int)a["y"]!, Req(a, "target"), Req(a, "reason")) : null);
         }
         catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException or InvalidCastException or NullReferenceException)
@@ -68,6 +71,8 @@ public static class ReplySchema
             throw new ModelException(ModelFailure.BadOutput, L.T("model.badOutput"), e);
         }
     }
+
+    public static IReadOnlyList<DraftAction> Actions(JsonArray a) => [.. a.Select(x => (JsonObject)x!).Select(x => new DraftAction((string)x["tool"]!, LiveReads.Parse((string)x["arguments"]!), (string?)x["summary"] ?? ""))];
 
     private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s;
 }

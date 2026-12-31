@@ -15,7 +15,11 @@ public sealed record ScreenActionDraft(int X, int Y, string Target, string Reaso
 public sealed record TurnInput(
     string Message, PilotMode Mode, SessionInfo? Session, Snapshot? Snapshot, Section? Section, IReadOnlyList<string> SelectedTrackIds, IReadOnlyList<string> LockedTrackIds,
     IReadOnlyList<(AudioSource Source, AudioReport Report)> Measurements, AudioComparison? Comparison, IReadOnlyList<Passage> Passages, IReadOnlyList<string> Preferences,
-    string Goal, IReadOnlyList<string> Constraints, ScreenFrame? Screen = null);
+    string Goal, IReadOnlyList<string> Constraints, ScreenFrame? Screen = null)
+{
+    /// <summary>Son onaylanan planın adım adım sonucu; modelin yarım kalan işi sürdürebilmesi için.</summary>
+    public IReadOnlyList<string> LastResults { get; init; } = [];
+}
 
 public sealed record PayloadPart(string Tag, string Text);
 
@@ -39,6 +43,10 @@ public interface IModelReadTools
 {
     Task<string> ReadTrackDevicesAsync(string trackId, int? deviceIndex, string? query, CancellationToken ct);
     Task<string> ReadArrangementAsync(IReadOnlyList<string> trackIds, CancellationToken ct);
+    Task<string> CatalogAsync(IReadOnlyList<string> names, CancellationToken ct) => throw new InvalidOperationException();
+    Task<string> LiveReadAsync(string tool, string arguments, CancellationToken ct) => throw new InvalidOperationException();
+    Task<string> DevicesAsync(CancellationToken ct) => throw new InvalidOperationException();
+    Task<string> CheckActionsAsync(IReadOnlyList<DraftAction> actions, CancellationToken ct) => throw new InvalidOperationException();
 }
 
 public sealed record ToolRead(string Tool, string Request, string Result);

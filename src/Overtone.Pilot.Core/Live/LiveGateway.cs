@@ -44,6 +44,12 @@ public sealed class LiveGateway(IToolClient client) : ILiveReader, ILiveWriter
         return r.Error is null ? r.Data : throw new LiveToolException(tool, r.Error);
     }
 
+    public IReadOnlyDictionary<string, ToolDefinition> Tools => client.Tools;
+
+    /// <summary>Sunucunun salt okunur diye bildirdiği araçları çağırır, başkasını reddeder.</summary>
+    public Task<JsonObject> ReadRawAsync(string tool, JsonObject args, CancellationToken ct) =>
+        client.Tools.TryGetValue(tool, out var d) && d.ReadOnly ? Read(tool, args, ct) : throw new ToolUnavailableException(L.F("feature.toolMissing", tool));
+
     private Task<JsonObject> Read(string tool, JsonObject args, CancellationToken ct) => CallAsync(tool, args, ReadTimeout, ct);
 
     public async Task<SessionInfo> GetSessionAsync(CancellationToken ct)

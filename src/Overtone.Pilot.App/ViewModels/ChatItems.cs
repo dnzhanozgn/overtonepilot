@@ -22,10 +22,18 @@ public sealed class TextItem(TextKind kind, string text) : ChatItem
 }
 
 /// <summary>Modele okunup gönderilen ek veri. Kullanıcı neyin gittiğini burada görür.</summary>
-public sealed class ReadItem(ToolRead read) : ChatItem
+public sealed class ReadItem : ChatItem
 {
-    public string Title { get; } = L.F("ui.sentRead", read.Tool);
-    public string Detail { get; } = read.Request + "\n\n" + read.Result;
+    private readonly List<ToolRead> _reads = [];
+    public string Title => _reads.Count == 1 ? L.F("ui.sentRead", _reads[0].Tool) : L.F("ui.sentReads", _reads.Count);
+    public string Detail => string.Join("\n\n", _reads.Select(r => $"{r.Tool} {r.Request}\n{r.Result}"));
+
+    public void Add(ToolRead r)
+    {
+        _reads.Add(r);
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Detail));
+    }
 }
 
 public sealed record Choice(string Label, string Detail, Func<Task> Pick);
@@ -97,6 +105,14 @@ public sealed partial class StepItem(PlanStep step) : ObservableObject
     [ObservableProperty] private bool _failed;
 }
 
+public sealed partial class ActionItem(ActionStep step, int number) : ObservableObject
+{
+    public ActionStep Step { get; } = step;
+    public string Title => $"{number}. {Step.Title}";
+    [ObservableProperty] private string _result = "";
+    [ObservableProperty] private bool _failed;
+}
+
 public enum ProposalState { Open, Applying, Applied, Partial, Superseded, Undone, Kept }
 
 public sealed partial class ProposalItem : ChatItem
@@ -108,8 +124,18 @@ public sealed partial class ProposalItem : ChatItem
         (_main, Prepared, Number, Section, Sources) = (main, prepared, number, section, sources);
         Steps = [.. prepared.Proposal.Steps.Select(s => new StepItem(s))];
         foreach (var s in Steps) s.PropertyChanged += (_, _) => RefreshCommands();
-        NeedsAck = Steps.Any(s => s.Step.Automation == AutomationEvidence.Unverifiable);
+        Actions = [.. prepared.Proposal.Actions.Select((a, i) => new ActionItem(a, i + 1))];
+        var unread = Steps.Any(s => s.Step.Automation == AutomationEvidence.Unverifiable);
+        var permanent = string.Join("; ", Actions.Where(a => !a.Step.Reversible).Select(a => a.Title));
+        AckText = permanent.Length == 0 ? unread ? L.T("ui.ackAutomation") : "" : L.F(unread ? "ui.ackBoth" : "ui.ackPermanent", permanent);
     }
+
+    /// <summary>Araç planının günlükteki ortak kimliği.</summary>
+    public string Batch => P.Id;
+    public ObservableCollection<ActionItem> Actions { get; }
+    public string AckText { get; }
+    /// <summary>Araç planının adımları birbirine dayanır; seçilerek değil bütün uygulanır.</summary>
+    public string ApplyText => L.T(Actions.Count > 0 ? "ui.applyPlan" : "ui.apply");
 
     public PreparedProposal Prepared { get; }
     public Proposal P => Prepared.Proposal;
@@ -121,8 +147,8 @@ public sealed partial class ProposalItem : ChatItem
     public string Basis => P.BasisKind == "manual" ? P.Basis : $"{L.T("basis." + P.BasisKind)}: {P.Basis}";
     public string SectionText => string.IsNullOrWhiteSpace(P.SectionLabel) ? Section?.Label ?? L.T("ui.noSection") : P.SectionLabel;
     public IReadOnlyList<string> Issues => [.. P.Issues.Select(i => i.Target.Length == 0 ? i.Reason : $"{i.Target}: {i.Reason}")];
-    public bool HasSteps => Steps.Count > 0;
-    public bool NeedsAck { get; }
+    public bool HasSteps => Steps.Count + Actions.Count > 0;
+    public bool NeedsAck => AckText.Length > 0;
 
     [ObservableProperty] private bool _acknowledged;
     [ObservableProperty] private ProposalState _state;
@@ -133,7 +159,7 @@ public sealed partial class ProposalItem : ChatItem
         ProposalState.Open => "",
         _ => L.T("ui.state" + State),
     };
-    public bool CanDecide => State is ProposalState.Applied or ProposalState.Partial && Steps.Any(s => _main.CanUndo(s.Step.Id));
+    public bool CanDecide => State is ProposalState.Applied or ProposalState.Partial && (Steps.Any(s => _main.CanUndo(s.Step.Id)) || _main.CanUndoBatch(Batch));
     public bool ShowApply => HasSteps && State == ProposalState.Open;
 
     partial void OnAcknowledgedChanged(bool value) => RefreshCommands();
@@ -151,11 +177,11 @@ public sealed partial class ProposalItem : ChatItem
         OnPropertyChanged(nameof(CanDecide));
     }
 
-    private bool CanApply() => P.CanApply && State == ProposalState.Open && Steps.Any(s => s.IsSelected)
-        && (Acknowledged || !Steps.Any(s => s.IsSelected && s.Step.Automation == AutomationEvidence.Unverifiable)) && !_main.IsBusy && _main.IsPlanMode;
+    private bool CanApply() => P.CanApply && State == ProposalState.Open && (Actions.Count > 0 || Steps.Any(s => s.IsSelected))
+        && (Acknowledged || Actions.All(a => a.Step.Reversible) && !Steps.Any(s => s.IsSelected && s.Step.Automation == AutomationEvidence.Unverifiable)) && !_main.IsBusy && _main.IsPlanMode;
 
     [RelayCommand(CanExecute = nameof(CanApply))] private Task ApplyAsync() => _main.ApplyAsync(this);
-    [RelayCommand] private Task UndoAsync() => _main.UndoAsync([.. Steps.Select(s => s.Step.Id)], this);
+    [RelayCommand] private Task UndoAsync() => _main.UndoAsync([.. Steps.Select(s => s.Step.Id)], this, Batch);
     [RelayCommand] private void Keep() => _main.Keep(this);
 }
 

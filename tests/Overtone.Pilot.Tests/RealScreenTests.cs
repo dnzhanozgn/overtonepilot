@@ -15,7 +15,7 @@ public sealed class RealScreenTests(ITestOutputHelper output)
 {
     [DllImport("user32")] private static extern bool SetProcessDPIAware();
 
-    private sealed class ScreenFactAttribute : FactAttribute
+    internal sealed class ScreenFactAttribute : FactAttribute
     {
         public ScreenFactAttribute() { if (Environment.GetEnvironmentVariable("OVERTONE_SCREEN") != "1") Skip = "OVERTONE_SCREEN=1 değil"; }
     }
