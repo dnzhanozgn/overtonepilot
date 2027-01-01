@@ -71,10 +71,10 @@ public sealed class LiveReads(LiveGateway live, HandleBook handles, DeviceCatalo
 
     public async Task<string> DevicesAsync(CancellationToken ct) =>
         string.Join("\n", (await devices.GetAsync(ct).ConfigureAwait(false)).Values.GroupBy(x => x.Root).Select(g => $"{g.Key}: {string.Join(", ", g.Select(x => x.Name).Order())}"))
-        + "\nYüklemek için load_browser_item içinde uri alanına \"device:Ad\" yaz.";
+        + "\nEklemek için insert_device içinde device_name alanına adı yaz; o araç kullanılamıyorsa load_browser_item içinde uri alanına \"device:Ad\" yaz.";
 
     // Aranjman, miks ve zincir planlarının neredeyse hepsinde geçen araçlar.
-    private static readonly string[] Common = ["copy_arrangement_clip", "move_arrangement_clip", "set_arrangement_clip", "create_track", "create_clip", "write_clip_notation", "edit_notes", "clip_operation", "duplicate_to_arrangement", "delete_arrangement_clip", "create_locator", "set_track_settings", "set_session_settings", "load_browser_item", "set_device_parameter"];
+    private static readonly string[] Common = ["copy_arrangement_clip", "move_arrangement_clip", "set_arrangement_clip", "create_track", "create_clip", "write_clip_notation", "edit_notes", "clip_operation", "duplicate_to_arrangement", "delete_arrangement_clip", "create_locator", "set_track_settings", "set_session_settings", "insert_device", "load_browser_item", "set_device_parameter"];
 
     /// <summary>Konuşmanın başında bir kez giden araç listesi, sık kullanılan şemalar ve yerleşik cihazlar.</summary>
     public async Task<string> ReferenceAsync(CancellationToken ct)
@@ -83,7 +83,7 @@ public sealed class LiveReads(LiveGateway live, HandleBook handles, DeviceCatalo
         // Metin yalnız Live'ın sürümüne ve yeteneklerine bağlıdır; her konuşmada yeniden kurulmaz.
         var key = string.Join('|', [L.Language, s.LiveVersion, $"{s.BridgeProtocol}", $"{live.Tools.Count}", .. s.Capabilities.Order()]);
         if (_reference is { } r && r.Key == key) return r.Text;
-        var text = string.Join("\n\n", Catalog([], s), "Sık kullanılanların şemaları:\n" + Catalog([.. Common.Where(live.Tools.ContainsKey)], s), "Yerleşik cihazlar:\n" + await DevicesAsync(ct).ConfigureAwait(false));
+        var text = string.Join("\n\n", Catalog([], s), "Sık kullanılanların şemaları:\n" + Catalog([.. Common.Where(t => live.Tools.ContainsKey(t) && ActionCatalog.Blocked(t, null, s, live.Tools) is null)], s), "Yerleşik cihazlar:\n" + await DevicesAsync(ct).ConfigureAwait(false));
         _reference = new(key, text);
         return text;
     }

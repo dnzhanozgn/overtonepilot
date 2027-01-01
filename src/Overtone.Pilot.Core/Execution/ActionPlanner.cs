@@ -19,6 +19,8 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
         public int? Live;
         public string? Id;
         public string Name = "";
+        /// <summary>midi veya audio. Bilinmiyorsa null.</summary>
+        public string? Type;
         public bool DevicesChanged;
         /// <summary>Planın bu noktasında beklenen cihaz zinciri. Kestirilemiyorsa null.</summary>
         public List<string>? Chain;
@@ -32,7 +34,7 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
 
     public async Task<(IReadOnlyList<ActionStep> Steps, IReadOnlyList<StepIssue> Issues)> BuildAsync(IReadOnlyList<DraftAction> drafts, SessionInfo session, Snapshot snapshot, CancellationToken ct)
     {
-        var tracks = snapshot.Tracks.Select(t => new Track { Live = t.Index, Id = t.Id, Name = snapshot.DisplayName(t) }).ToList();
+        var tracks = snapshot.Tracks.Select(t => new Track { Live = t.Index, Id = t.Id, Name = snapshot.DisplayName(t), Type = t.Type }).ToList();
         var masterChanged = new Dictionary<string, List<string>?>();
         var steps = new List<ActionStep>();
         var issues = new List<StepIssue>();
@@ -138,10 +140,12 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
                 // Kopya kanal kaynağının kliplerini taşır; plan fazla olanları oradan çıkarabilir.
                 var copied = d.Tool == "duplicate_track" ? await LineAsync(first!, ct).ConfigureAwait(false) : [];
                 // setup_session ve apply_recipe kanalları sona ekler ve tempoyu da değiştirir.
-                tracks.InsertRange(d.Tool is "setup_session" or "apply_recipe" ? tracks.Count : at, names.Select(n => new Track { Name = n, DevicesChanged = true, Chain = d.Tool == "create_track" ? [] : null, LineKnown = true, Line = copied is null ? null : [.. copied], NewSlots = [.. d.Tool == "apply_recipe" ? [0] : Array.Empty<int>()] }));
+                tracks.InsertRange(d.Tool is "setup_session" or "apply_recipe" ? tracks.Count : at, names.Select(n => new Track { Name = n, Type = d.Tool == "create_track" ? LiveGateway.S(a["kind"]) : d.Tool == "duplicate_track" ? first!.Type : null, DevicesChanged = true, Chain = d.Tool == "create_track" ? [] : null, LineKnown = true, Line = copied is null ? null : [.. copied], NewSlots = [.. d.Tool == "apply_recipe" ? [0] : Array.Empty<int>()] }));
                 if (d.Tool is "setup_session" or "apply_recipe") warning = L.T("action.changesTempo");
                 break;
             case ActionKind.AddsDevice:
+                // Ses dosyası ses kanalında cihaz olmaz: Live onu bir yuvaya klip diye koyabilir ve Pilot bunu geri alamaz.
+                if (labels.GetValueOrDefault("uri") is { } sample && HandleBook.IsSample(sample) && (container is not null || first!.Type == "audio")) throw new Rejected(L.F("action.sampleNeedsMidi", sample));
                 if (container is null && first!.Live is { } li && !first.DevicesChanged)
                 {
                     var info = await live.ReadRawAsync("get_track_info", new() { ["track_index"] = li }, ct).ConfigureAwait(false);
@@ -153,7 +157,14 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
                 if (!devicesChanged && known) chain = await _state.DevicesAsync(Now(), ct).ConfigureAwait(false);
                 // Yerleşik ses efekti zincirin sonuna gelir. Başka türlerin yeri ve hazır ayarların adı kestirilmez.
                 var native = LiveGateway.S(d.Arguments["uri"])?.StartsWith("device:", StringComparison.OrdinalIgnoreCase) == true;
-                if (chain is not null && native && (chain.Count == 0 || LiveGateway.S(a["uri"])!.Contains("AudioFx", StringComparison.OrdinalIgnoreCase))) chain = [.. chain, labels["uri"]]; else chain = null;
+                if (d.Tool == "insert_device")
+                {
+                    // Adıyla eklenen yerleşik cihaz da aynı kurala uyar; sonraki adım onu adıyla denetleyebilsin.
+                    var place = LiveGateway.I(a["device_index"]) ?? -1;
+                    var into = a["rack_index"] is null && (await devices.GetAsync(ct).ConfigureAwait(false)).TryGetValue(LiveGateway.S(a["device_name"])!.Trim(), out var built) && (chain?.Count == 0 || built.Root == "audio_effects") ? built.Name : null;
+                    if (chain is not null && into is not null && place <= chain.Count) chain = [.. chain.Take(place < 0 ? chain.Count : place), into, .. chain.Skip(place < 0 ? chain.Count : place)]; else chain = null;
+                }
+                else if (chain is not null && native && (chain.Count == 0 || LiveGateway.S(a["uri"])!.Contains("AudioFx", StringComparison.OrdinalIgnoreCase))) chain = [.. chain, labels["uri"]]; else chain = null;
                 if (container is null) (first!.DevicesChanged, first.Chain) = (true, chain); else otherChanged[container] = chain;
                 break;
             case ActionKind.WritesClip:
@@ -209,7 +220,7 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
         }
 
         return new(Guid.NewGuid().ToString("N"), d.Tool, a, where.Length > 0 ? $"{Name(d.Tool)} · {where}" : Name(d.Tool), (change ?? Describe(d.Tool, a, labels, device, session)) + (noName is null ? "" : ", " + noName), d.Summary,
-            [.. ActionCatalog.TrackIndexes(d.Tool, a).Select((i, n) => new ActionTrack(i, targets[n].Id))], reversible, warning, device, before);
+            [.. ActionCatalog.TrackIndexes(d.Tool, a).Select((i, n) => new ActionTrack(i, targets[n].Id))], reversible, warning, device, before) { Item = kind == ActionKind.AddsDevice ? labels.GetValueOrDefault("uri") ?? labels.GetValueOrDefault("rack_uri") : null };
     }
 
     /// <summary>Yalnız Pilot'un doldurduğu alanlar; model yazsa da dikkate alınmaz.</summary>
@@ -235,7 +246,7 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
                 _ => ActionState.Show(v),
             };
             if (text.Length > 160) text = text[..160] + "…";
-            parts.Add(k is "uri" or "rack_uri" or "kit_path" ? text : $"{Label(k)}: {text}");
+            parts.Add(k is "uri" or "rack_uri" or "kit_path" or "device_name" ? text : $"{Label(k)}: {text}");
         }
         if (tool == "duplicate_to_arrangement") parts.Add(L.T("action.movesCursor"));
         return string.Join(", ", parts);

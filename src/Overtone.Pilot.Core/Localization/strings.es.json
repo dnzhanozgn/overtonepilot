@@ -557,6 +557,7 @@
   "action.newTrack": "Pista nueva",
   "action.changesTempo": "También cambia el tempo del set.",
   "action.replaces": "Sustituye a {0} en la pista.",
+  "action.sampleNeedsMidi": "{0} es un archivo de audio y no se puede cargar como dispositivo en una pista de audio, de retorno o master. En una pista MIDI se abre en Simpler.",
   "action.changesClip": "Cambia el clip {0} de esta ranura.",
   "action.overwrites": "Sobrescribe: {0}.",
   "action.noSlot": "No se indicó la ranura de clip.",

@@ -557,6 +557,7 @@
   "action.newTrack": "Новая дорожка",
   "action.changesTempo": "Меняет и темп сета.",
   "action.replaces": "Заменяет {0} на дорожке.",
+  "action.sampleNeedsMidi": "{0} — это аудиофайл, его нельзя загрузить как устройство на аудиодорожку, дорожку возврата или мастер. На MIDI-дорожке он откроется в Simpler.",
   "action.changesClip": "Меняет клип {0} в этом слоте.",
   "action.overwrites": "Перезапишет: {0}.",
   "action.noSlot": "Слот клипа не указан.",

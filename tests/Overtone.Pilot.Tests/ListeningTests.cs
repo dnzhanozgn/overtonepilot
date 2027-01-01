@@ -109,6 +109,7 @@ public sealed class ListeningTests : IDisposable
         Assert.DoesNotContain("özel ad", h.Sent);
         var b = (JsonObject)JsonNode.Parse(h.Sent)!;
         Assert.Equal(("gemini-helium", false), ((string?)b["model"], (bool)b["store"]!));
+        Assert.Equal("low", (string?)b["generation_config"]!["thinking_level"]);
         Assert.Equal("audio/wav", (string?)b["input"]!.AsArray().Single(x => (string?)x!["type"] == "audio")!["mime_type"]);
         Assert.Equal("application/json", (string?)b["response_format"]!["mime_type"]);
         Assert.Contains("mono", (string?)b["system_instruction"]);
@@ -116,6 +117,15 @@ public sealed class ListeningTests : IDisposable
         var m = Assert.Single(heard.Moments);
         Assert.Equal((1, 4), (m.Start, Math.Round(m.End)));
         Assert.Equal("", heard.Comparison);
+    }
+
+    [Theory]
+    [InlineData("low", "low"), InlineData("medium", "low"), InlineData("high", "high"), InlineData("max", "high")]
+    public async Task Uzun_dusunme_yalniz_ozenli_hizda_istenir(string effort, string level)
+    {
+        var h = new Http(HttpStatusCode.OK, Reply(Said));
+        await new GeminiListener(new Key("gizli-deneme-anahtari"), () => new() { Effort = effort }, new HttpClient(h)).ListenAsync([Clip()], "", "Türkçe", default);
+        Assert.Equal(level, (string?)JsonNode.Parse(h.Sent)!["generation_config"]!["thinking_level"]);
     }
 
     [Theory]

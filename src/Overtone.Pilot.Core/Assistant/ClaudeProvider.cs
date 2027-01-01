@@ -257,7 +257,7 @@ public sealed class ClaudeProvider(ICredentialStore credentials, Func<PilotSetti
             ("names", new { type = "array", items = new { type = "string" }, description = "Ayrıntısı istenen araç adları, en fazla 12" }, false)),
         Extra("live_read", "Salt okunur bir AbletonMCP aracını çalıştırır: klipler, notalar, rack içi, eklentiler, tarayıcı araması, otomasyon ve benzeri. Tarayıcı adresleri item:N, dosyalar file:N olarak döner; bunları aynen kullan.",
             ("tool", new { type = "string", description = "live_tools listesindeki okuyan araç" }, true), ("arguments", new { type = "string", description = "Araç argümanları, JSON nesnesi metni" }, true)),
-        Extra("live_devices", "Yüklenebilir yerleşik enstrüman ve efektlerin adları. Bunlar load_browser_item içinde uri: \"device:Ad\" ile yüklenir."),
+        Extra("live_devices", "Yüklenebilir yerleşik enstrüman ve efektlerin adları. Bunlar insert_device ile adıyla, o kapalıysa load_browser_item içinde uri: \"device:Ad\" ile eklenir."),
         Extra("listen_audio", "Projeyi veya açık bir ses dosyasını senin yerine dinleyen modele dinletir ve duyduklarını döndürür. from_bar ve to_bar verirsen o ölçüleri, kullanıcı bölüm seçtiyse o bölümü Live'da çalıp kaydeder ve hemen dinler; kayıt gerçek zamanda sürer. Açık sesler <dinleme> bölümündedir. İki kaynak verirsen aralarındaki farkı da anlatır.",
             ("sources", new { type = "array", items = new { type = "string" }, description = "Açık bir sesi yeniden dinlemek için bir ya da iki kaynak: S1, S2 veya A, B, Ref. Boşsa seçili bölüm, sonra açık ses, o da yoksa parçanın tamamı" }, false),
             ("from_bar", new { type = "integer", description = "Live'da çalınıp dinlenecek ilk ölçü" }, false),

@@ -557,6 +557,7 @@
   "action.newTrack": "Neue Spur",
   "action.changesTempo": "Ändert auch das Tempo des Sets.",
   "action.replaces": "Ersetzt {0} auf der Spur.",
+  "action.sampleNeedsMidi": "{0} ist eine Audiodatei und lässt sich nicht als Gerät auf eine Audio-, Return- oder Master-Spur laden. Auf einer MIDI-Spur öffnet sie sich in Simpler.",
   "action.changesClip": "Ändert den Clip {0} in diesem Slot.",
   "action.overwrites": "Überschreibt: {0}.",
   "action.noSlot": "Kein Clip-Slot angegeben.",
