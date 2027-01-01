@@ -39,8 +39,6 @@ Live'ın ihtiyacı olan her şey Pilot'la gelir ve kendiliğinden yerine konur. 
 
 Sonra Pilot'ta **Bağlantılar**'dan Claude anahtarını ekle. Sıradaki adımı o pencere hep yazar.
 
-Pilot, Live'la [AbletonMCP](https://github.com/wstierhout/ableton-live-mcp) 2.0.1 üzerinden konuşur; pakette vardır. AbletonMCP'yi ayrıca kurduysan (`%USERPROFILE%\ableton-mcp` ya da Ayarlar'da seçtiğin dosya) Pilot seninkini kullanır ve ona dokunmaz.
-
 Live kapalıyken ses dosyası açma, ölçüm ve A/B dinleme çalışır.
 
 ## Dil
@@ -169,7 +167,7 @@ Claude ses dinleyemez. Pilot sesi Google'ın Gemini modeline dinletir, duyduklar
 
 ### Buluta ne gider
 
-İletin yazdığın anda gider. Gidenin tamamı sohbetteki **Modele gidenler** satırında durur. Göndermeden önce görüp onaylamak istersen Ayarlar'dan aç; ekran karesi bu ayardan bağımsız olarak her zaman sorulur. Özette mesajın, izinler, kanal adları ve değerleri, Arrangement klipleri, AbletonMCP araç listesi, ölçümler, ilgili kısa pasajlar ve eklediysen tek ekran karesi bulunur. Model gerekirse kanalları, cihazları, klipleri, notaları ve Live tarayıcısını okuyabilir; bu okumalar sohbette görünür. Tarayıcı adresleri ve dosya yolları numarayla değiştirilir. Dosya yolları ve belgelerin tamamı bilgisayarında kalır. Ses Claude'a hiç gitmez; yalnız Gemini anahtarı ekleyip Pilot'a dinlettiğinde bir kopyası Google'a gider.
+İletin yazdığın anda gider. Gidenin tamamı sohbetteki **Modele gidenler** satırında durur. Göndermeden önce görüp onaylamak istersen Ayarlar'dan aç; ekran karesi bu ayardan bağımsız olarak her zaman sorulur. Özette mesajın, izinler, kanal adları ve değerleri, Arrangement klipleri, Live araç listesi, ölçümler, ilgili kısa pasajlar ve eklediysen tek ekran karesi bulunur. Model gerekirse kanalları, cihazları, klipleri, notaları ve Live tarayıcısını okuyabilir; bu okumalar sohbette görünür. Tarayıcı adresleri ve dosya yolları numarayla değiştirilir. Dosya yolları ve belgelerin tamamı bilgisayarında kalır. Ses Claude'a hiç gitmez; yalnız Gemini anahtarı ekleyip Pilot'a dinlettiğinde bir kopyası Google'a gider.
 
 ## Güvenlik kuralları
 
@@ -185,9 +183,9 @@ Claude ses dinleyemez. Pilot sesi Google'ın Gemini modeline dinletir, duyduklar
 
 ## Pilot köprüsü
 
-AbletonMCP'nin sunmadığı işler için Live'ın içinde çalışan küçük bir eklenti. Arrangement klibini warp, transpoze ve notalarıyla kopyalar, taşır, susturur; warp noktalarını ve Arrangement'taki MIDI notalarını düzenler; locator'ı siler, Live 12'de adını da yazar. AbletonMCP kurulumuna dokunmaz.
+Live'ın içinde çalışan küçük bir eklenti. Arrangement klibini warp, transpoze ve notalarıyla kopyalar, taşır, susturur; warp noktalarını ve Arrangement'taki MIDI notalarını düzenler; locator'ı siler, Live 12'de adını da yazar.
 
-Pilot açılınca dosyaları Live'ın User Library'sinde `Remote Scripts\OvertonePilot` klasörüne kendisi koyar ve yeni sürümde yeniler. User Library'yi taşıdıysan yerini Live'ın ayarından okur. Aynı satır AbletonMCP'yi de çalıştırır; AbletonMCP kendi satırında zaten çalışıyorsa ikincisi açılmaz.
+Pilot açılınca dosyaları Live'ın User Library'sinde `Remote Scripts\OvertonePilot` klasörüne kendisi koyar ve yeni sürümde yeniler. User Library'yi taşıdıysan yerini Live'ın ayarından okur.
 
 Köprü yalnız bu bilgisayardan bağlanan ve anahtarı bilen programa yanıt verir; port ve anahtar her Live açılışında değişir. Pilot'u Windows'tan kaldırınca bu dosyalar da silinir. ZIP kullandıysan Live'da satırı "None" yap ve klasörü sil.
 
@@ -200,7 +198,7 @@ Pilot Live 11 Suite'te de çalışır; bağlanınca açılış ekranı bazı öz
 - Simpler sesini değiştirme Live 12.4 ister.
 - Live 11'de locator eklenir ama adı yazılamaz.
 - Köprü yokken Arrangement'taki klip kopyalanamaz. Arrangement'ta doğrudan boş MIDI klibi açmak Live 12 ister.
-- Klibin sıfırıncı vuruşuna otomasyon noktası yalnız AbletonMCP bunu desteklediğini bildirdiğinde yazılır.
+- Klibin sıfırıncı vuruşuna otomasyon noktası yalnız Live bağlantısı bunu desteklediğini bildirdiğinde yazılır.
 - Live seti dışarıdan kaydettirmez. Kaydetmek için Live'da Ctrl+S kullan.
 - Fader dB karşılığı doğrulanamadığı için ses düzeyi 0–1 arasında ham değerle gösterilir ve dB ile değiştirilmez.
 
@@ -254,7 +252,7 @@ Bugüne kadar içine girenler:
 - Poz poz çizilmiş, kendi küçük hareketleri olan ve tempoya göre dans eden **Mono**.
 - Belki hiç fark etmeyeceğin ayrıntılar için onlarca tur; yarım piksel kaymış bir artı işareti gibi.
 
-Overtone Pilot'u BeyondIQ Labs'te Denizhan Özgün tasarlıyor ve yönetiyor; uygulama Claude Code ile birlikte geliştiriliyor. Başkalarının emeği de var: Wouter Stierhout'un [AbletonMCP](https://github.com/wstierhout/ableton-live-mcp) projesi, NAudio, PdfPig, SQLite ve .NET topluluğu.
+Overtone Pilot'u BeyondIQ Labs'te Denizhan Özgün tasarlıyor ve yönetiyor; uygulama Claude Code ile birlikte geliştiriliyor. Başkalarının emeği de var: kullanılan bütün açık kaynak projeler [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES.txt) dosyasında adlarıyla yazar.
 
 ## Katkı ve iletişim
 

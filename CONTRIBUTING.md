@@ -19,7 +19,7 @@ You need Windows and the .NET 10 SDK.
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-This runs the tests and creates `publish\win-x64`. Most tests use a simulated Live, so you need neither Live nor an API key. The WAV measurement tests use the installed AbletonMCP server.
+This runs the tests and creates `publish\win-x64`. Most tests use a simulated Live, so you need neither Live nor an API key. The WAV measurement tests are skipped when no local Live server is installed.
 
 1. Fork the repository and create a branch.
 2. Keep the change focused and add a test for new behaviour.

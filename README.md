@@ -66,8 +66,6 @@ Pilot brings everything Live needs and puts it in place by itself. You do one th
 
 Then add your Claude key under **Connections** in Pilot. That window always tells you the next step.
 
-Live talks to Pilot through [AbletonMCP](https://github.com/wstierhout/ableton-live-mcp) 2.0.1, which is included. Already running AbletonMCP yourself? Pilot leaves your copy alone and uses it.
-
 Without Live running, you can still open, measure and compare WAV files.
 
 The [Turkish README](README.tr.md) is the full manual for now. Translating it would be a great first contribution.
@@ -110,7 +108,7 @@ What went into it so far:
 - **Mono**, drawn pose by pose, with idle moves and a dance that follows the tempo.
 - Many rounds on details you may never notice, such as a plus sign half a pixel off centre.
 
-Overtone Pilot is designed and directed by Denizhan Özgün at BeyondIQ Labs and developed together with Claude Code. It stands on the work of others too: [AbletonMCP](https://github.com/wstierhout/ableton-live-mcp) by Wouter Stierhout, NAudio, PdfPig, SQLite and the .NET community.
+Overtone Pilot is designed and directed by Denizhan Özgün at BeyondIQ Labs and developed together with Claude Code. It stands on the work of others too: every open-source project it uses is credited in [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES.txt).
 
 ## Join the community
 
