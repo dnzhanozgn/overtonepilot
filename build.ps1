@@ -19,7 +19,10 @@ function Invoke-Dotnet { & $dotnet @args; if ($LASTEXITCODE) { throw "dotnet $($
 
 if ($LiveYazma) {
     $env:OVERTONE_LIVE_WRITE = (New-Item -ItemType Directory -Force 'artifacts\live-deneme').FullName
-    Invoke-Dotnet test tests/Overtone.Pilot.Tests --filter 'Kategori=GercekLiveYazma' --logger 'console;verbosity=detailed'
+    Invoke-Dotnet build tests/Overtone.Pilot.Tests -v q
+    # Pilot'la gelen sunucu denensin.
+    if ((Test-Path artifacts\live) -and -not (Test-Path tests\Overtone.Pilot.Tests\bin\Debug\net10.0-windows\live)) { Copy-Item artifacts\live tests\Overtone.Pilot.Tests\bin\Debug\net10.0-windows\live -Recurse }
+    Invoke-Dotnet test tests/Overtone.Pilot.Tests --no-build --filter 'Kategori=GercekLiveYazma' --logger 'console;verbosity=detailed'
     return
 }
 

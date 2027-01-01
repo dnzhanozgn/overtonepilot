@@ -20,7 +20,9 @@ public sealed class LiveWriteFactAttribute : FactAttribute
 [Trait("Kategori", "GercekLiveYazma")]
 public sealed class RealWriteTests(ITestOutputHelper output) : IAsyncLifetime
 {
-    private readonly LiveConnection _c = new(async (p, ct) => new GuardedHost(new BridgedHost(await McpProcessHost.StartAsync(p, new PilotLog(null), ct), new PilotBridge(PilotBridge.DefaultStateFile))), () => LiveInstallation.FindServer(null), new PilotLog(null));
+    // Yeni kullanıcının alacağı sunucu denenir; paket derlenmediyse kurulu olan.
+    private static string? Server => File.Exists(LiveInstallation.BundledServer) ? LiveInstallation.BundledServer : LiveInstallation.FindServer(null);
+    private readonly LiveConnection _c = new(async (p, ct) => new GuardedHost(new BridgedHost(await McpProcessHost.StartAsync(p, new PilotLog(null), ct), new PilotBridge(PilotBridge.DefaultStateFile))), () => Server, new PilotLog(null));
     private readonly LockBook _locks = new();
     private readonly StopGate _stop = new();
     private readonly List<string> _batches = [];
