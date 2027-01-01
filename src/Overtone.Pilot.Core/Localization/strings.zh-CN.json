@@ -379,7 +379,7 @@
   "ui.compared": "已比较。",
   "ui.silent": "这个范围是静音，没有电平可测。",
   "ui.notMeasured": "未测量",
-  "ui.mono": "单声道",
+  "metric.mono": "单声道",
   "ui.samples": "采样",
   "ui.bands": "频谱平衡",
   "ui.scanPeak": "最高真峰值 {0} dBTP，余量 {1} dB。",

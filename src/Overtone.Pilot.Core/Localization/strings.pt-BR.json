@@ -379,7 +379,7 @@
   "ui.compared": "Comparado.",
   "ui.silent": "Este trecho está em silêncio, não há nível para medir.",
   "ui.notMeasured": "não medido",
-  "ui.mono": "mono",
+  "metric.mono": "mono",
   "ui.samples": "amostras",
   "ui.bands": "Equilíbrio espectral",
   "ui.scanPeak": "Maior true peak {0} dBTP, headroom {1} dB.",

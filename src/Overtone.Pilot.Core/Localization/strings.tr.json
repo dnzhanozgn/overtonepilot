@@ -379,7 +379,7 @@
   "ui.compared": "Karşılaştırıldı.",
   "ui.silent": "Bu aralık sessiz, düzey ölçülemiyor.",
   "ui.notMeasured": "ölçülemedi",
-  "ui.mono": "mono",
+  "metric.mono": "mono",
   "ui.samples": "örnek",
   "ui.bands": "Spektral denge",
   "ui.scanPeak": "En yüksek true peak {0} dBTP, headroom {1} dB.",

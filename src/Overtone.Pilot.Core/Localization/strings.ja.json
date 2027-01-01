@@ -379,7 +379,7 @@
   "ui.compared": "比較しました。",
   "ui.silent": "この範囲は無音なので、レベルを測れません。",
   "ui.notMeasured": "未測定",
-  "ui.mono": "モノラル",
+  "metric.mono": "モノラル",
   "ui.samples": "サンプル",
   "ui.bands": "周波数バランス",
   "ui.scanPeak": "最大トゥルーピーク {0} dBTP、ヘッドルーム {1} dB。",

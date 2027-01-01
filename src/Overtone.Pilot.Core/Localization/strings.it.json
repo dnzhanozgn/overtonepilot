@@ -379,7 +379,7 @@
   "ui.compared": "Confrontato.",
   "ui.silent": "Questo intervallo è silenzioso, non c'è un livello da misurare.",
   "ui.notMeasured": "non misurato",
-  "ui.mono": "mono",
+  "metric.mono": "mono",
   "ui.samples": "campioni",
   "ui.bands": "Bilanciamento spettrale",
   "ui.scanPeak": "True peak più alto {0} dBTP, headroom {1} dB.",
