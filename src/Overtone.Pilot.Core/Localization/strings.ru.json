@@ -379,7 +379,7 @@
   "ui.compared": "Сравнено.",
   "ui.silent": "Этот фрагмент беззвучный, измерять нечего.",
   "ui.notMeasured": "не измерено",
-  "ui.mono": "моно",
+  "metric.mono": "моно",
   "ui.samples": "сэмплы",
   "ui.bands": "Спектральный баланс",
   "ui.scanPeak": "Наибольший true peak {0} dBTP, headroom {1} dB.",

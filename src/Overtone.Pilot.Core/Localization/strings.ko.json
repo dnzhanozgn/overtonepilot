@@ -379,7 +379,7 @@
   "ui.compared": "비교했습니다.",
   "ui.silent": "이 범위는 무음이라 레벨을 측정할 수 없습니다.",
   "ui.notMeasured": "측정 안 됨",
-  "ui.mono": "모노",
+  "metric.mono": "모노",
   "ui.samples": "샘플",
   "ui.bands": "주파수 균형",
   "ui.scanPeak": "최고 트루 피크 {0} dBTP, 헤드룸 {1} dB.",

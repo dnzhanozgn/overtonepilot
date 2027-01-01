@@ -25,9 +25,11 @@ Pilot genç bir proje ve hâlâ test ediliyor. Büyük planları uygulamadan ön
 
 ## Çalıştırma
 
-1. **[Son sürümden](https://github.com/dnzhanozgn/overtonepilot/releases/latest)** ZIP dosyasını indir.
-2. Sağ tıklayıp **Tümünü ayıkla** de. Klasörü bir bütün olarak taşı; EXE yanındaki dosyalara ihtiyaç duyar.
-3. **OvertonePilot.exe** dosyasını aç. .NET kurulumu gerekmez.
+1. **[OvertonePilot-Setup.exe](https://github.com/dnzhanozgn/overtonepilot/releases/latest/download/OvertonePilot-Setup.exe)** dosyasını indir.
+2. Açıp **Kur** de. Yalnız senin hesabına kurulur; yönetici izni ve .NET gerekmez.
+3. Pilot artık Başlat menüsünde. Güncellemek için yeni kurulum dosyasını çalıştır, kaldırmak için Windows'ta **Ayarlar > Uygulamalar**'ı kullan. Ayarların, anahtarların ve kitaplığın ikisinde de kalır.
+
+Kurmadan kullanmak istersen [sürüm sayfasında](https://github.com/dnzhanozgn/overtonepilot/releases/latest) ZIP de var. Tümünü ayıkla; EXE yanındaki dosyalara ihtiyaç duyar.
 
 Uygulama henüz dijital olarak imzalı değil, bu yüzden Windows SmartScreen uyarabilir. Dosyayı sürüm sayfasından indirdiysen ve açmak istiyorsan **Ek bilgi**, sonra **Yine de çalıştır** de. Dosyanın SHA-256 özeti sürüm sayfasında yazar. Kendin derlemek istersen: [Derleme](#derleme).
 
@@ -210,7 +212,7 @@ Köprü yalnız bu bilgisayardan bağlanan ve anahtarı bilen programa yanıt ve
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-Betik testleri çalıştırır ve paketi `publish\win-x64` klasörüne üretir. `-SkipTests` yalnız paketler, `-Zip` paylaşılacak ZIP dosyasını da üretir. `v0.2.25` gibi bir etiket gönderilince GitHub aynı betikle paketi derleyip Releases sayfasına koyar. `-Live`, açık Live setini salt okunur sınayan testi de ekler.
+Betik testleri çalıştırır ve paketi `publish\win-x64` klasörüne üretir. `-SkipTests` yalnız paketler, `-Zip` paylaşılacak ZIP dosyasını, `-Setup` kurulum dosyasını da üretir. `installer\test.ps1` kurulumu gerçekten kurup güncelleyerek ve kaldırarak dener. `v0.2.26` gibi bir etiket gönderilince GitHub aynı betikle paketi derleyip Releases sayfasına koyar. `-Live`, açık Live setini salt okunur sınayan testi de ekler.
 
 Yeni sürümden önce gerçek Live'da yazma denemesi: Live'da yeni, boş bir set aç (istersen `Pilot Deneme` adıyla kaydet), sonra `.\build.ps1 -LiveYazma` çalıştır. Deneme kanal, cihaz, klip, aranjman ve mastering zinciri kurup hepsini geri alır. Her yazmadan önce açık set yeniden okunur; başka bir kayıtlı proje, içi dolu bir set ya da deneme sürerken açılan yeni bir set ise hiçbir şey yazılmaz. Çalma, kayıt ve kaydetme kapalıdır.
 
@@ -240,7 +242,7 @@ Pilot basit bir istekle başladı: hazır beat basan bir robot değil, odada ger
 
 Bugüne kadar içine girenler:
 
-- **383 otomatik test** ve köprü için 14 test daha: yinelenen kanal adları, kilitli hedefler, yarım kalan planlar, zaman aşımı, seçici geri alma.
+- **394 otomatik test** ve köprü için 14 test daha: yinelenen kanal adları, kilitli hedefler, yarım kalan planlar, zaman aşımı, seçici geri alma.
 - Uygulama, köprü ve testlerle birlikte **yaklaşık 19 bin satır** kod.
 - Kick ve bastan faza, groove'dan mastering'e **39 uzmanlık kılavuzu**.
 - **11 arayüz dili.**

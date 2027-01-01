@@ -53,9 +53,11 @@ API usage is billed to you by each provider.
 
 ## Getting started
 
-1. Download the ZIP from the **[latest release](https://github.com/dnzhanozgn/overtonepilot/releases/latest)**.
-2. Right-click it, choose **Extract All**, and keep the folder together.
-3. Open **OvertonePilot.exe**. You don't need to install .NET.
+1. Download **[OvertonePilot-Setup.exe](https://github.com/dnzhanozgn/overtonepilot/releases/latest/download/OvertonePilot-Setup.exe)**.
+2. Open it and choose **Install**. It installs for your account only and needs neither administrator rights nor .NET.
+3. Pilot is in the Start menu. To update, run the new setup file. To remove it, use **Settings > Apps** in Windows.
+
+Prefer a portable copy? Every [release](https://github.com/dnzhanozgn/overtonepilot/releases/latest) also has a ZIP.
 
 The app is not code-signed yet, so Windows SmartScreen may warn you. If you downloaded it from the release page and want to run it, choose **More info**, then **Run anyway**. The release page lists the file's SHA-256.
 
@@ -82,7 +84,7 @@ Pilot started from a simple wish: an assistant that feels like a real engineer i
 
 What went into it so far:
 
-- **383 automated tests**, plus 14 for the Live bridge, covering renamed tracks, locked targets, partial failures, timeouts and selective undo.
+- **394 automated tests**, plus 14 for the Live bridge, covering renamed tracks, locked targets, partial failures, timeouts and selective undo.
 - **About 19,000 lines** of app, bridge and test code.
 - **39 engineering guides**, from kick and bass to phase, groove and mastering.
 - **11 interface languages.**

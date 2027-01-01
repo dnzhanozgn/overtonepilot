@@ -292,8 +292,8 @@ public sealed partial class AudioViewModel : ObservableObject
         yield return new("RMS", Num(r.Rms), "dBFS");
         yield return new(L.T("metric.crest"), Num(r.Crest), "dB");
         yield return new(L.T("metric.fullScale"), r.FullScaleSamples is { } f ? f.ToString("0", L.Culture) : L.T("ui.notMeasured"), L.T("ui.samples"));
-        yield return new(L.T("metric.correlation"), r.Channels < 2 ? L.T("ui.mono") : Num(r.Correlation), "");
-        yield return new(L.T("metric.width"), r.Channels < 2 ? L.T("ui.mono") : Num(r.Width), "");
+        yield return new(L.T("metric.correlation"), r.Channels < 2 ? L.T("metric.mono") : Num(r.Correlation), "");
+        yield return new(L.T("metric.width"), r.Channels < 2 ? L.T("metric.mono") : Num(r.Width), "");
     }
 
     public static string Num(double? v, bool sign = false) => v is { } x ? x.ToString(sign ? "+0.00;−0.00;0.00" : "0.00", L.Culture) : L.T("ui.notMeasured");

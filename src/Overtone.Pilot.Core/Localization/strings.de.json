@@ -379,7 +379,7 @@
   "ui.compared": "Verglichen.",
   "ui.silent": "Dieser Bereich ist still, es gibt keinen Pegel zu messen.",
   "ui.notMeasured": "nicht gemessen",
-  "ui.mono": "mono",
+  "metric.mono": "mono",
   "ui.samples": "Samples",
   "ui.bands": "Spektrale Balance",
   "ui.scanPeak": "Höchster True Peak {0} dBTP, Headroom {1} dB.",

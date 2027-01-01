@@ -2,10 +2,11 @@
 #   .\build.ps1              testler + publish\win-x64
 #   .\build.ps1 -SkipTests   yalnız paket
 #   .\build.ps1 -Zip        paylaşılacak ZIP'i de üretir: publish\OvertonePilot-<sürüm>-win-x64.zip
+#   .\build.ps1 -Setup      kurulum dosyasını da üretir: publish\OvertonePilot-Setup.exe
 #   .\build.ps1 -Out <klasör>  paketi başka bir klasöre üretir
 #   .\build.ps1 -Live        açık Live setini salt okunur sınayan testi de çalıştırır
 #   .\build.ps1 -LiveYazma   yalnız kaydedilmemiş ya da "Pilot Deneme" adlı boş sette yazıp geri alan denemeyi çalıştırır, paket üretmez
-param([switch]$SkipTests, [switch]$Live, [switch]$LiveYazma, [switch]$Zip, [string]$Out = 'publish\win-x64')
+param([switch]$SkipTests, [switch]$Live, [switch]$LiveYazma, [switch]$Zip, [switch]$Setup, [string]$Out = 'publish\win-x64')
 $ErrorActionPreference = 'Stop'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_NOLOGO = '1'
@@ -62,4 +63,5 @@ if ($Zip) {
     Remove-Item $stage -Recurse -Force
     Write-Host "ZIP: $file"
 }
+if ($Setup) { & (Join-Path $PSScriptRoot 'installer\build.ps1') -App $out -Out (Join-Path (Split-Path $out) 'OvertonePilot-Setup.exe') }
 Write-Host "`nHazir: $exe"
