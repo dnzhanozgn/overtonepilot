@@ -2,7 +2,7 @@
 
 [Türkçe](#türkçe)
 
-Thank you for wanting to help. Questions, ideas and private reports: [contact@beyondiqlabs.com](mailto:contact@beyondiqlabs.com).
+Thank you for wanting to help. Questions and ideas: [Discord](https://discord.gg/TgUDGkwETA). Private reports: [contact@beyondiqlabs.com](mailto:contact@beyondiqlabs.com).
 
 ## Ways to help
 
@@ -43,7 +43,7 @@ By contributing, you agree that your work is released under the [MIT License](LI
 
 ## Türkçe
 
-Yardım etmek istediğin için teşekkürler. Soru, fikir ve özel bildirimler için: [contact@beyondiqlabs.com](mailto:contact@beyondiqlabs.com)
+Yardım etmek istediğin için teşekkürler. Soru ve fikirler için: [Discord](https://discord.gg/TgUDGkwETA). Özel bildirimler için: [contact@beyondiqlabs.com](mailto:contact@beyondiqlabs.com)
 
 - **Sorun bildir:** Live ve Pilot sürümünü, ne istediğini, ne beklediğini ve ne olduğunu yazıp issue aç. API anahtarı paylaşma, özel proje adlarını sil.
 - **Bildiğini paylaş:** `skills` ve `handbook` klasörlerindeki kılavuzlar kısa Markdown dosyalarıdır. Kendi cümlelerinle yaz, kitaplardan kopyalama.

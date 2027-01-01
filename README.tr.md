@@ -6,7 +6,7 @@
 </p>
 
 <p align="center"><b>Ableton Live'da yanında oturan ses mühendisi.</b><br>
-<a href="README.md">English</a> · <a href="#çalıştırma">Çalıştırma</a> · <a href="CONTRIBUTING.md#türkçe">Katkı</a> · <a href="mailto:contact@beyondiqlabs.com">contact@beyondiqlabs.com</a></p>
+<a href="README.md">English</a> · <a href="#çalıştırma">Çalıştırma</a> · <a href="CONTRIBUTING.md#türkçe">Katkı</a> · <a href="https://discord.gg/TgUDGkwETA"><b>Discord</b></a> · <a href="mailto:contact@beyondiqlabs.com">contact@beyondiqlabs.com</a></p>
 
 Overtone Pilot, Ableton Live 11 ve 12 Suite için miks, mastering ve aranjman asistanıdır. Açık projeni okur, deneyimli bir ses mühendisi gibi seninle konuşur ve ne yapacağını bir plan olarak gösterir. Sen onaylarsan Live'da uygular ve sonucu denetler.
 
@@ -246,7 +246,7 @@ Overtone Pilot'u BeyondIQ Labs'te Denizhan Özgün tasarlıyor ve yönetiyor; uy
 
 ## Katkı ve iletişim
 
-Hata bildirimi, fikir, kod, çeviri ve ses mühendisliği bilgisi; hepsi hoş gelir. Programcı olman gerekmez. [CONTRIBUTING.md](CONTRIBUTING.md#türkçe) nasıl başlayacağını anlatır. Yazmak istersen: [contact@beyondiqlabs.com](mailto:contact@beyondiqlabs.com)
+Hata bildirimi, fikir, kod, çeviri ve ses mühendisliği bilgisi; hepsi hoş gelir. Programcı olman gerekmez. [CONTRIBUTING.md](CONTRIBUTING.md#türkçe) nasıl başlayacağını anlatır. Sohbet etmek, soru sormak ve fikir paylaşmak için **[Discord](https://discord.gg/TgUDGkwETA)** sunucumuza gel. Yazmak istersen: [contact@beyondiqlabs.com](mailto:contact@beyondiqlabs.com)
 
 ## Lisans
 
