@@ -13,7 +13,12 @@ namespace Overtone.Pilot.App.ViewModels;
 public sealed record MetricRow(string Name, string Value, string Unit);
 public sealed record BandRow(string Name, string Hz, string Value, double Level);
 public sealed record DeltaRow(string Name, string Raw, string Matched);
-public sealed record RoleOption(AudioRole Role, string Name);
+public sealed class RoleOption(AudioRole role) : ObservableObject
+{
+    public AudioRole Role => role;
+    public string Name => L.T("role." + role);
+    public void Retranslate() => OnPropertyChanged(nameof(Name));
+}
 
 public sealed partial class AudioItem(AudioSource source) : ObservableObject
 {
@@ -27,6 +32,7 @@ public sealed partial class AudioItem(AudioSource source) : ObservableObject
     [ObservableProperty] private AudioReport? _report;
     [ObservableProperty] private FileScan? _scan;
     public string Badge => Role switch { AudioRole.Before => "A", AudioRole.After => "B", AudioRole.Reference => "Ref", _ => "" };
+    public void Retranslate() => OnPropertyChanged(nameof(RangeNote));
     public double? Start => double.TryParse(StartText.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture, out var v) && v >= 0 ? v : null;
 }
 
@@ -41,7 +47,7 @@ public sealed partial class AudioViewModel : ObservableObject
         s.Player.Stopped += e => s.Ui(() => { IsPlaying = false; if (e is not null) Status = e.Message; });
     }
 
-    public IReadOnlyList<RoleOption> Roles { get; } = [.. Enum.GetValues<AudioRole>().Select(r => new RoleOption(r, L.T("role." + r)))];
+    public IReadOnlyList<RoleOption> Roles { get; } = [.. Enum.GetValues<AudioRole>().Select(r => new RoleOption(r))];
     public ObservableCollection<AudioItem> Items { get; } = [];
     public ObservableCollection<MetricRow> Metrics { get; } = [];
     public ObservableCollection<BandRow> Bands { get; } = [];
@@ -158,6 +164,11 @@ public sealed partial class AudioViewModel : ObservableObject
         if (HasPair) { _s.Player.Unload(); IsLoaded = HasPair = IsPlaying = PlaysB = false; }
     }
 
+    private double _beatAt = double.NaN;
+    /// <summary>Çalan kaydın vuruş konumu. Yalnız Live'dan aralığıyla alınmış kayıtta bilinir.</summary>
+    public double? Beat => double.IsNaN(_beatAt) || _s.Player.Mixer is not { } m ? null : _beatAt + m.Position.TotalSeconds * BeatTempo / 60;
+    public double BeatTempo { get; private set; }
+
     private void Load(AudioItem a, AudioItem? b, double startA, double startB)
     {
         try
@@ -169,9 +180,22 @@ public sealed partial class AudioViewModel : ObservableObject
             IsLoaded = true;
             Duration = Math.Max(0.1, _s.Player.Mixer!.Duration.TotalSeconds);
             NowPlaying = b is null ? a.Label : L.T("ui.abLoaded");
+            (_beatAt, BeatTempo) = a.Range is { } r ? (r.StartBeat + startA * r.Tempo / 60, r.Tempo) : (double.NaN, 0);
             Tick();
         }
         catch (Exception e) when (e is IOException or InvalidDataException or FormatException or ArgumentException) { IsLoaded = HasPair = false; Status = e.Message; }
+    }
+
+    public void Retranslate()
+    {
+        foreach (var r in Roles) r.Retranslate();
+        foreach (var i in Items) i.Retranslate();
+        Status = Items.Count == 0 ? L.T("ui.audioEmpty") : "";
+        PairNote = "";
+        if (HasPair) NowPlaying = L.T("ui.abLoaded");
+        ShowReport();
+        ApplyMatch();
+        OnPropertyChanged(string.Empty);
     }
 
     private void ApplyMatch()

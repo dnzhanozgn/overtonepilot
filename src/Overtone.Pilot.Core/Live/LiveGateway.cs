@@ -46,6 +46,9 @@ public sealed class LiveGateway(IToolClient client) : ILiveReader, ILiveWriter
 
     public IReadOnlyDictionary<string, ToolDefinition> Tools => client.Tools;
 
+    /// <summary>Aynı okumayı bir kez yapan görünüm. Yalnız hiçbir şeyin yazılmadığı kısa bir iş için kullanılır.</summary>
+    public LiveGateway Frozen() => new(new FrozenReads(client)) { ReadTimeout = ReadTimeout, WriteTimeout = WriteTimeout };
+
     /// <summary>Sunucunun salt okunur diye bildirdiği araçları çağırır, başkasını reddeder.</summary>
     public Task<JsonObject> ReadRawAsync(string tool, JsonObject args, CancellationToken ct) =>
         client.Tools.TryGetValue(tool, out var d) && d.ReadOnly ? Read(tool, args, ct) : throw new ToolUnavailableException(L.F("feature.toolMissing", tool));

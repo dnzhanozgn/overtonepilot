@@ -143,11 +143,38 @@ public sealed class AbMixer : ISampleProvider, IDisposable
 
 internal static class AudioFiles
 {
+    /// <summary>Live kaydı bitirdiği dosyayı bir süre yazmaya açık tutabilir; okuma buna izin vererek açılır.</summary>
+    private sealed class SharedWave : WaveFileReader
+    {
+        private readonly Stream _file;
+        public SharedWave(string path) : this(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { }
+        private SharedWave(Stream file) : base(Checked(file)) => _file = file;
+
+        // Başlık bozuksa taban sınıf kurulurken hata verir ve dosyayı açık bırakırdı.
+        private static Stream Checked(Stream file)
+        {
+            try { using (new WaveFileReader(file)) { } file.Position = 0; return file; }
+            catch { file.Dispose(); throw; }
+        }
+
+        protected override void Dispose(bool disposing) { base.Dispose(disposing); if (disposing) _file.Dispose(); }
+    }
+
+    /// <summary>Az önce biten bir kaydı açar; Live dosyayı henüz bırakmadıysa kısa süre bekler. Arayüz iş parçacığında çağrılmaz.</summary>
+    public static WaveStream OpenPatiently(string path, CancellationToken ct, double seconds = 5)
+    {
+        for (var until = DateTime.UtcNow.AddSeconds(seconds); ;)
+        {
+            try { return Open(path); }
+            catch (Exception e) when (e is IOException and not (FileNotFoundException or DirectoryNotFoundException) && DateTime.UtcNow < until) { ct.WaitHandle.WaitOne(200); ct.ThrowIfCancellationRequested(); }
+        }
+    }
+
     public static WaveStream Open(string path)
     {
         if (Path.GetExtension(path).Equals(".wav", StringComparison.OrdinalIgnoreCase))
         {
-            var w = new WaveFileReader(path);
+            var w = new SharedWave(path);
             if (w.WaveFormat.Encoding is WaveFormatEncoding.Pcm or WaveFormatEncoding.IeeeFloat) return w;
             w.Dispose();
         }

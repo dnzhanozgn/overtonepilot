@@ -29,7 +29,7 @@ public sealed class RealLiveTests(ITestOutputHelper output)
         output.WriteLine($"{s.SetName} {s.Tempo} BPM {s.Numerator}/{s.Denominator} loop {s.LoopStart}+{s.LoopLength} locator {s.Locators.Count}");
         foreach (var t in n.Tracks) output.WriteLine($"{t.Index} {t.Id} {n.DisplayName(t)} {t.Type} arm={t.Armed} session={t.SessionClips} [{string.Join(", ", t.Devices)}]");
         foreach (var f in c.Features) output.WriteLine($"{f.Feature}: {f.Enabled} {f.Reason}");
-        Assert.StartsWith("11.", s.LiveVersion);
+        Assert.True(s.LiveVersion.StartsWith("11.") || s.LiveVersion.StartsWith("12."), s.LiveVersion);
         Assert.NotEmpty(n.Tracks);
         Assert.True(c.Features.Single(f => f.Feature == Feature.InsertDevice).Enabled);
 
@@ -52,6 +52,28 @@ public sealed class RealLiveTests(ITestOutputHelper output)
         output.WriteLine("Kayıt engelleri: " + string.Join(" | ", plan.Blockers));
     }
 
+    /// <summary>Köprü Live'da seçiliyse Pilot onu tanır ve AbletonMCP ile aynı klipleri okur. Yazmaz.</summary>
+    [LiveFact]
+    public async Task Kopru_acik_seti_okur()
+    {
+        await using var c = new LiveConnection(async (p, ct) => new BridgedHost(await McpProcessHost.StartAsync(p, new PilotLog(null), ct), new PilotBridge(PilotBridge.DefaultStateFile)), () => LiveInstallation.FindServer(null), new PilotLog(null));
+        Assert.True(await c.RefreshAsync(default), c.Status.ToString());
+        if (!File.Exists(PilotBridge.DefaultStateFile)) { output.WriteLine("Köprü Live'da seçili değil, denenmedi."); return; }
+        Assert.Contains(PilotBridge.Capability, c.Session!.Capabilities);
+        var g = c.Gateway!;
+        output.WriteLine($"Live {c.Session.LiveVersion}: " + string.Join(", ", PilotBridge.Definitions.Keys.Where(g.Tools.ContainsKey)));
+        foreach (var t in c.Snapshot!.Tracks)
+        {
+            async Task<JsonObject> Read() => await g.ReadRawAsync("read_clips", new() { ["track_index"] = t.Index }, default);
+            var (one, two) = (await Read(), await Read());
+            Assert.Equal((string?)one["digest"], (string?)two["digest"]);
+            var clips = (JsonArray)one["clips"]!;
+            Assert.Equal((await g.GetArrangementAsync(t.Index, default)).Count, clips.Count);
+            output.WriteLine($"{t.Index} {t.Type} {clips.Count} klip");
+        }
+        output.WriteLine("locator: " + ((JsonArray)(await g.ReadRawAsync("read_clips", [], default))["locators"]!).Count);
+    }
+
     /// <summary>Planlar gerçek sunucunun şemaları, tarayıcısı ve açık setiyle denetlenir; hiçbiri uygulanmaz.</summary>
     [LiveFact]
     public async Task Aranje_ve_mastering_planlari_acik_sette_yalniz_denetlenir()
@@ -61,7 +83,7 @@ public sealed class RealLiveTests(ITestOutputHelper output)
         var g = c.Gateway!;
         var devices = new DeviceCatalog(g);
         var planner = new ActionPlanner(g, new LockBook(), new HandleBook(), devices);
-        var reads = new LiveReads(g, new HandleBook(), devices, planner);
+        var reads = new LiveReads(g, new HandleBook(), devices);
         var before = await g.GetSnapshotAsync(default);
 
         foreach (var name in new[] { "EQ Eight", "Glue Compressor", "Limiter", "Utility", "Drift", "Drum Rack", "Compressor", "Reverb" })
@@ -87,11 +109,28 @@ public sealed class RealLiveTests(ITestOutputHelper output)
             ],
         })
         {
-            var text = await reads.CheckAsync(plan, default);
-            output.WriteLine(text);
-            Assert.DoesNotContain("HATA", text);
+            var (steps, issues) = await planner.BuildAsync(plan, await g.GetSessionAsync(default), before, default);
+            foreach (var x in steps) output.WriteLine($"{x.Title}: {x.Detail}");
+            Assert.Empty(issues);
         }
-        Assert.Contains("KULLANILAMAZ", await reads.CheckAsync([A("move_device", "{}")], default) is { } t && t.Contains("HATA") ? await reads.CatalogAsync([], default) : "");
+        var live11 = (await g.GetSessionAsync(default)).LiveVersion.StartsWith("11.");
+        if (live11) Assert.Single((await planner.BuildAsync([A("move_device", "{}")], await g.GetSessionAsync(default), before, default)).Issues);
+
+        // İletiden önce gidenler: ne kadar sürüyor, ne kadar yer tutuyor?
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var reference = await reads.ReferenceAsync(default);
+        output.WriteLine($"araç listesi {reference.Length} karakter, {clock.ElapsedMilliseconds} ms");
+        if (live11) Assert.Contains("move_device: KULLANILAMAZ", reference);
+        clock.Restart();
+        var clips = new Dictionary<string, IReadOnlyList<ArrangementClip>>();
+        foreach (var t in before.Tracks) clips[t.Id] = await g.GetArrangementAsync(t.Index, default);
+        output.WriteLine($"{before.Tracks.Count} kanalın {clips.Values.Sum(x => x.Count)} klibi {clock.ElapsedMilliseconds} ms");
+        var session = await g.GetSessionAsync(default);
+        output.WriteLine(string.Join("\n", clips.Values.Select(x => PayloadBuilder.Clips(x, session.BeatsPerBar))));
+
+        clock.Restart();
+        var music = await reads.MusicAsync(before, session.BeatsPerBar, default);
+        output.WriteLine($"notalar {music.Length} karakter, {clock.ElapsedMilliseconds} ms\n{music}");
 
         var after = await g.GetSnapshotAsync(default);
         Assert.Equal(before.Tracks.Select(t => t.Id), after.Tracks.Select(t => t.Id));

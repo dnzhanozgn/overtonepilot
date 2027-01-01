@@ -21,6 +21,10 @@ public partial class MainWindow : Window
     private readonly MainViewModel _vm;
     private readonly PilotSettings _settings;
     private bool _closing;
+    private readonly Greeting _greeting = new() { Visibility = Visibility.Collapsed };
+    private MonoWindow? _mono;
+    internal MonoWindow? Mono => _mono;
+    private WindowState _shownAs;
 
     public MainWindow(MainViewModel vm, PilotSettings settings)
     {
@@ -31,13 +35,22 @@ public partial class MainWindow : Window
         LoadBrand();
         vm.PropertyChanged += OnChanged;
         vm.Audio.PropertyChanged += OnChanged;
-        vm.Chat.CollectionChanged += (_, _) => Dispatcher.BeginInvoke(() => Motion.ScrollTo(ChatScroll, double.MaxValue, 460), DispatcherPriority.Background);
+        vm.Chat.CollectionChanged += (_, e) =>
+        {
+            foreach (var t in e.NewItems?.OfType<TextItem>() ?? []) t.PropertyChanged += (_, _) => Motion.KeepEnd(ChatScroll);
+            Motion.KeepEnd(ChatScroll, e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset || e.NewItems is not null && e.NewItems.OfType<TextItem>().Any(t => t.Kind == TextKind.User));
+        };
         var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => { if (vm.Audio.IsPlaying) vm.Audio.Tick(); }, Dispatcher);
         timer.Start();
         Closing += OnClosing;
+        Activated += (_, _) => vm.Prepare();
         // Sohbet camın altından akar; son öğe camın üstünde durur.
-        Dock.SizeChanged += (_, e) => (ChatItems.Margin, Welcome.Margin) = (new(24, 24, 24, e.NewSize.Height + 12), new(24, 24, 24, e.NewSize.Height));
-        Loaded += (_, _) => { Input.Focus(); Open(); };
+        Dock.SizeChanged += (_, e) => { (ChatItems.Margin, Welcome.Margin) = (new(24, 24, 24, e.NewSize.Height + 12), new(24, 24, 24, e.NewSize.Height)); Motion.KeepEnd(ChatScroll); };
+        Grid.SetRowSpan(_greeting, 3);
+        Root.Children.Add(_greeting);
+        // Tuş, karşılamayı geçer ve yazılmaya devam eder.
+        PreviewKeyDown += (_, _) => _greeting.Skip();
+        Loaded += (_, _) => { Input.Focus(); Greet(); };
         Refresh();
     }
 
@@ -66,7 +79,7 @@ public partial class MainWindow : Window
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(MainViewModel.Start) or nameof(MainViewModel.ManualKind) or nameof(AudioViewModel.IsPlaying) or nameof(AudioViewModel.PlaysB) or nameof(MainViewModel.LeftOpen) or nameof(MainViewModel.RightOpen)) { Refresh(); Arrange(); }
-        if (e.PropertyName is nameof(MainViewModel.IsBusy) or nameof(AudioViewModel.IsMeasuring)) ShowWork(_vm.IsBusy || _vm.Audio.IsMeasuring);
+        if (e.PropertyName is nameof(MainViewModel.IsBusy) or nameof(AudioViewModel.IsMeasuring)) { ShowWork(_vm.IsBusy || _vm.Audio.IsMeasuring); Motion.KeepEnd(ChatScroll); }
         if (e.PropertyName is nameof(MainViewModel.Section)) SectionBtn.IsChecked = false;
     }
 
@@ -91,6 +104,7 @@ public partial class MainWindow : Window
     {
         var compact = _vm.IsCompact = ActualWidth < CompactWidth;
         if (compact && _vm.LeftOpen && _vm.RightOpen) { _vm.LeftOpen = false; return; }
+        NewChatText.Visibility = ActualWidth < 640 ? Visibility.Collapsed : Visibility.Visible;
         LeftPanel.Width = compact ? Math.Clamp(ActualWidth - 48, 0, 320) : 270;
         RightPanel.Width = compact ? Math.Clamp(ActualWidth - 48, 0, 340) : 346;
         ShowPanel(LeftPanel, _vm.LeftOpen, -28);
@@ -125,12 +139,14 @@ public partial class MainWindow : Window
         }
     }
 
-    // Açılış: çizgi soldan çizilir, ışığı altına yayılır.
-    private void Open()
+    /// <summary>Bağlantı arkada kurulurken selamlar geçer, sonra ana ekran yumuşakça gelir.</summary>
+    private void Greet()
     {
         if (!Motion.Enabled) return;
-        LineScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(1100)) { EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseInOut }, FillBehavior = FillBehavior.Stop });
-        Glow.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Glow.Opacity, TimeSpan.FromMilliseconds(1500)) { EasingFunction = Motion.Out, FillBehavior = FillBehavior.Stop });
+        _greeting.Visibility = Visibility.Visible;
+        _greeting.UpdateLayout();
+        TopLine.Opacity = 0;
+        _ = _greeting.PlayAsync(L.Language, () => { TopLine.Opacity = 1; Glow.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Glow.Opacity, TimeSpan.FromMilliseconds(1500)) { EasingFunction = Motion.Out, FillBehavior = FillBehavior.Stop }); });
     }
 
     // Süren işlem: çizgiden ışık geçer, cam logo geçişiyle çevrelenir. Yalnız iş sürerken döner.
@@ -148,6 +164,9 @@ public partial class MainWindow : Window
 
     private void OnStateChanged(object? sender, EventArgs e)
     {
+        ShowMono(WindowState == WindowState.Minimized && _vm.IsMonoShown);
+        if (WindowState == WindowState.Minimized) return;
+        _shownAs = WindowState;
         var max = WindowState == WindowState.Maximized;
         // Ekranı kaplayan pencere, boyutlandırma payı kadar ekran dışına taşar.
         Root.Margin = max ? new Thickness(SystemParameters.WindowResizeBorderThickness.Left + 4) : new Thickness();
@@ -155,6 +174,14 @@ public partial class MainWindow : Window
         var name = L.T(max ? "ui.restore" : "ui.maximize");
         MaxBtn.ToolTip = name;
         System.Windows.Automation.AutomationProperties.SetName(MaxBtn, name);
+    }
+
+    /// <summary>Küçülünce ekranda yalnız Mono kalır. Çizimleri yoksa pencere her zamanki gibi görev çubuğuna iner.</summary>
+    private void ShowMono(bool on)
+    {
+        if (!on) { _mono?.Vanish(); return; }
+        try { (_mono ??= new(_vm, _settings, () => { WindowState = _shownAs; Activate(); })).Appear(); }
+        catch (Exception x) when (x is IOException or InvalidDataException or NotSupportedException or FileFormatException) { _vm.AssetNotice = L.T("mono.missing"); }
     }
 
     private void OnMenu(object sender, RoutedEventArgs e)
@@ -184,6 +211,9 @@ public partial class MainWindow : Window
         if (_vm.SendCommand.CanExecute(null)) _vm.SendCommand.Execute(null);
     }
 
+    /// <summary>Yeni sohbet yazmaya hazır açılır.</summary>
+    private void OnNewChat(object sender, RoutedEventArgs e) => Input.Focus();
+
     private void OnSectionPicked(object sender, SelectionChangedEventArgs e)
     {
         if (sender is not ListBox { SelectedItem: Section s } list) return;
@@ -204,6 +234,7 @@ public partial class MainWindow : Window
         _vm.SaveSettings();
         Hide();
         await _vm.DisposeAsync();
+        _mono?.CloseForGood();
         await Dispatcher.BeginInvoke(Close);
     }
 }

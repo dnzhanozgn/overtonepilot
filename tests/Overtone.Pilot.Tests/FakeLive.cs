@@ -26,6 +26,7 @@ public sealed class FakeClip(string name, double length)
     public string Name = name;
     public double Length = length;
     public JsonArray Notes = [];
+    public bool Warping = true;
 }
 
 public sealed class FakeTrack(int id, string name, params FakeDevice[] devices)
@@ -38,6 +39,7 @@ public sealed class FakeTrack(int id, string name, params FakeDevice[] devices)
     public List<FakeDevice> Devices = [.. devices];
     public List<(string Name, double Start, double End)> Clips = [];
     public Dictionary<int, FakeClip> Slots = [];
+    public string Type = "audio";
     public bool IsGroup;
 }
 
@@ -89,6 +91,10 @@ public sealed class FakeLive : IToolClient
 
     public static Dictionary<string, ToolDefinition> Schemas() => JsonNode.Parse(File.ReadAllText(System.IO.Path.Combine(SourceDir(), "fixtures", "tools.json")))!.AsArray()
         .ToDictionary(t => (string)t!["name"]!, t => new ToolDefinition((string)t!["name"]!, "", (JsonObject)t["inputSchema"]!.DeepClone(), (bool)t["readOnly"]!));
+
+    public double SongTime { get; set; }
+    /// <summary>Live'ın çalmaya başlayacağı yer. Gerçek Live gibi konum taşınınca değil, yalnız locator'a atlayınca değişir.</summary>
+    public double PlayStart { get; set; }
 
     public IEnumerable<(string Tool, JsonObject Args)> Writes => Calls.Where(c => !Tools[c.Tool].ReadOnly);
 
@@ -144,13 +150,26 @@ public sealed class FakeLive : IToolClient
                 else foreach (var n in (JsonArray)a["add"]!) t.Slots[S()].Notes.Add(n!.DeepClone());
                 return null;
             case "delete_clip": t.Slots.Remove(S()); return null;
+            case "create_clip": t.Slots[S()] = new(System.IO.Path.GetFileNameWithoutExtension((string)a["audio_path"]!), Core.Audio.AudioFiles.Seconds((string)a["audio_path"]!)!.Value * Tempo / 60); return null;
+            case "set_clip_settings": if (a["name"] is { } clipName) t.Slots[S()].Name = (string)clipName!; if (a["warping"] is { } warp) t.Slots[S()].Warping = (bool)warp!; return null;
+            case "duplicate_track": Tracks.Insert((int)a["track_index"]! + 1, new FakeTrack(_nextId++, t.Name, [.. t.Devices]) { Clips = [.. t.Clips], Volume = t.Volume, Type = t.Type }); return null;
             case "duplicate_to_arrangement":
                 var c = t.Slots[S()];
                 var start = N(a["destination_time"]);
                 t.Clips.RemoveAll(x => x.Start < start + c.Length && x.End > start);
                 t.Clips.Add((c.Name, start, start + c.Length));
+                SongTime = start;
                 return null;
+            case "transport" when (string?)a["action"] == "stop": Playing = false; return null;
+            case "transport" when (string?)a["action"] == "jump_to_locator": SongTime = PlayStart = Locators[(int)a["locator_index"]!].Time; return null;
+            case "edit_locator" when (string?)a["op"] == "create": Locators.Insert(0, ("yeni", N(a["time"]))); return null;
+            case "edit_locator": Locators.RemoveAll(l => l.Time == N(a["time"])); return null;
+            case "transport" when (string?)a["action"] == "seek": SongTime = N(a["time"]); return null;
             case "delete_arrangement_clip": t.Clips.RemoveAt((int)a["arrangement_clip_index"]!); return null;
+            case "create_locator":
+                if (a["name"] is not null && LiveVersion.StartsWith("11")) return new("AbletonCommandError", "can't set attribute", MayHaveApplied: false);
+                Locators.Add(((string?)a["name"] ?? (Locators.Count + 1).ToString(), N(a["time"])));
+                return null;
             case "set_session_settings": if (a["tempo"] is { } bpm) Tempo = N(bpm); return null;
             case "set_track_settings" or "set_device_parameter": break;
             default: throw new InvalidOperationException(tool);
@@ -173,6 +192,7 @@ public sealed class FakeLive : IToolClient
         if (a["volume"] is { } v) t.Volume = N(v);
         if (a["pan"] is { } q) t.Pan = N(q);
         if (a["mute"] is { } m) t.Mute = (bool)m;
+        if (a["arm"] is { } arm) t.Arm = (bool)arm;
         if (a["sends"] is JsonObject s) foreach (var (k, x) in s) t.Sends[int.Parse(k)] = N(x);
         return null;
     }
@@ -194,7 +214,7 @@ public sealed class FakeLive : IToolClient
             case "get_session_info":
                 return new()
                 {
-                    ["tempo"] = Tempo, ["signature_numerator"] = 4, ["signature_denominator"] = 4, ["is_playing"] = Playing, ["record_mode"] = RecordMode, ["current_song_time"] = 0.0, ["song_length"] = 256.0,
+                    ["tempo"] = Tempo, ["signature_numerator"] = 4, ["signature_denominator"] = 4, ["is_playing"] = Playing, ["record_mode"] = RecordMode, ["current_song_time"] = SongTime, ["song_length"] = 256.0,
                     ["loop"] = LoopEnabled, ["loop_start"] = LoopStart, ["loop_length"] = LoopLength, ["live_version"] = LiveVersion, ["set_name"] = SetName, ["file_path"] = Path,
                     ["bridge_version"] = BridgeVersion, ["bridge_protocol"] = Protocol, ["capabilities"] = new JsonArray([.. Capabilities.Select(c => (JsonNode)c)]),
                     ["locators"] = new JsonObject { ["locators"] = new JsonArray([.. Locators.Select(l => new JsonObject { ["name"] = l.Name, ["time"] = l.Time })]) },
@@ -206,8 +226,8 @@ public sealed class FakeLive : IToolClient
                     ["snapshot_scope"] = Scope, ["return_tracks"] = new JsonArray("A-Reverb"),
                     ["tracks"] = new JsonArray([.. Tracks.Select((t, i) => new JsonObject
                     {
-                        ["index"] = i, ["id"] = Id(t), ["name"] = t.Name, ["type"] = "audio", ["muted"] = t.Mute, ["soloed"] = false, ["armed"] = t.Arm, ["volume"] = Math.Round(t.Volume, 3),
-                        ["session_clip_count"] = 0, ["devices"] = new JsonArray([.. t.Devices.Select(d => (JsonNode)d.Name)]),
+                        ["index"] = i, ["id"] = Id(t), ["name"] = t.Name, ["type"] = t.Type, ["muted"] = t.Mute, ["soloed"] = false, ["armed"] = t.Arm, ["volume"] = Math.Round(t.Volume, 3),
+                        ["session_clip_count"] = t.Slots.Count, ["devices"] = new JsonArray([.. t.Devices.Select(d => (JsonNode)d.Name)]),
                     })]),
                 };
             case "get_track_info":
@@ -231,7 +251,8 @@ public sealed class FakeLive : IToolClient
                 };
             case "get_clip_info":
                 var info = Clip();
-                return new() { ["name"] = info.Name, ["length"] = info.Length, ["is_midi_clip"] = true, ["loop_start"] = 0.0, ["loop_end"] = info.Length };
+                return new() { ["name"] = info.Name, ["length"] = info.Length, ["is_midi_clip"] = true, ["warping"] = info.Warping, ["loop_start"] = 0.0, ["loop_end"] = info.Length };
+            case "read_clip_notation": return new() { ["length"] = 8.0, ["notation"] = "1|1 A2\n2|1 C3" };
             case "get_clip_notes": return new() { ["notes"] = Clip().Notes.DeepClone() };
             case "browse_library":
                 JsonArray items = (string)a["path"]! switch

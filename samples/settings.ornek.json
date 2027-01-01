@@ -1,10 +1,13 @@
 {
-  "Language": "tr",
+  "UiLanguage": "en",
   "Model": "claude-opus-5-6",
   "Effort": "medium",
+  "GeminiModel": "gemini-helium",
+  "AskBeforeListening": false,
   "ServerPath": null,
   "Topmost": false,
-  "ConfirmCloudSummary": true,
+  "ShowMono": true,
+  "AskBeforeSending": false,
   "WindowWidth": 860,
   "WindowHeight": 760
 }

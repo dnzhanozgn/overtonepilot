@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Hazır bir Pilot paketini ölçer: dotnet build -p:Pilot=<paket klasörü> -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- FakeLive iç üyeleri de kullanır; paket onları yalnız bu ada açar. -->
+    <AssemblyName>Overtone.Pilot.Tests</AssemblyName>
+    <RootNamespace>Overtone.Pilot.Tests</RootNamespace>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);CS1591;CA1416;MSB3277;CS0067</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+    <Compile Include="..\Overtone.Pilot.Tests\FakeLive.cs" Link="FakeLive.cs" />
+    <None Include="..\Overtone.Pilot.Tests\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <Reference Include="OvertonePilot" HintPath="$(Pilot)\OvertonePilot.dll" Private="true" />
+    <Reference Include="Overtone.Pilot.Core" HintPath="$(Pilot)\Overtone.Pilot.Core.dll" Private="true" />
+    <Reference Include="CommunityToolkit.Mvvm" HintPath="$(Pilot)\CommunityToolkit.Mvvm.dll" Private="true" />
+    <Reference Include="Anthropic" HintPath="$(Pilot)\Anthropic.dll" Private="true" />
+  </ItemGroup>
+</Project>

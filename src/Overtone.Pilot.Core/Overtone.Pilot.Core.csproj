@@ -17,6 +17,10 @@
   <ItemGroup>
     <EmbeddedResource Include="..\..\prompts\*.md" WithCulture="false" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="Localization\strings.*.json" WithCulture="false" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\skills\*.md" WithCulture="false" LogicalName="skill.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\handbook\*.md" WithCulture="false" LogicalName="guide.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Live\bridge-tools.json" LogicalName="bridge-tools.json" />
+    <EmbeddedResource Include="..\..\bridge\OvertonePilot\*.py" LogicalName="bridge.%(Filename)%(Extension)" />
     <InternalsVisibleTo Include="Overtone.Pilot.Tests" />
   </ItemGroup>
 </Project>

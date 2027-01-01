@@ -12,7 +12,7 @@ public sealed class ThemeTests(ITestOutputHelper output)
         var blue = new List<string>();
         Sta.Run(() =>
         {
-            _ = Application.Current ?? new Application();
+            _ = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             var fluent = (ResourceDictionary)Application.LoadComponent(new Uri("/PresentationFramework.Fluent;component/Themes/Fluent.Dark.xaml", UriKind.Relative));
             var ours = (ResourceDictionary)Application.LoadComponent(new Uri("/OvertonePilot;component/Themes/Dark.xaml", UriKind.Relative));
             foreach (var key in fluent.Keys.Cast<object>().Concat(ours.Keys.Cast<object>()).Distinct())

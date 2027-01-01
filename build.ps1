@@ -15,8 +15,11 @@ function Invoke-Dotnet { & $dotnet @args; if ($LASTEXITCODE) { throw "dotnet $($
 
 if (-not $SkipTests) {
     Invoke-Dotnet restore OvertonePilot.slnx --locked-mode
-    $filter = if ($Live) { @() } else { @('--filter', 'Kategori!=GercekLive&Kategori!=GercekEkran') }
+    $filter = if ($Live) { @() } else { @('--filter', 'Kategori!=GercekLive&Kategori!=GercekLiveYazma&Kategori!=GercekEkran') }
     Invoke-Dotnet test tests/Overtone.Pilot.Tests --no-restore @filter
+    # Köprünün Live içinde çalışan Python kısmı. Python yoksa atlanır.
+    $python = @((Join-Path $env:USERPROFILE 'ableton-mcp\venv\Scripts\python.exe'), (Get-Command python -ErrorAction SilentlyContinue).Source) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+    if ($python) { & $python -B tests/bridge/test_bridge.py; if ($LASTEXITCODE) { throw 'kopru testleri basarisiz' } } else { Write-Host 'Python yok, kopru testleri atlandi.' }
 }
 
 $out = Join-Path $PSScriptRoot 'publish\win-x64'
@@ -24,4 +27,13 @@ if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 Invoke-Dotnet publish src/Overtone.Pilot.App -c Release -r win-x64 --self-contained true -o $out
 Copy-Item README.md, samples -Destination $out -Recurse -Force -ErrorAction SilentlyContinue
 $exe = Join-Path $out 'OvertonePilot.exe'
+# Açılış kaydı: EXE, görünmeyen ayrı bir masaüstünde boş veriyle bir kez açılıp kapanır; yeni sürümün ilk açılışı da hızlı olur.
+if (Get-Process OvertonePilot -ErrorAction SilentlyContinue) { Write-Host 'Pilot acik, acilis kaydi atlandi; ilk acilista kendisi olusur.' }
+else {
+    $tool = Join-Path $env:TEMP 'overtone-olcum'
+    $empty = New-Item -ItemType Directory -Force (Join-Path $tool 'bos')
+    Invoke-Dotnet build tests/olcum -c Release -v q "-p:Pilot=$out" -o (Join-Path $tool 'bin') "-p:BaseIntermediateOutputPath=$($tool -replace '\\','/')/obj/"
+    & (Join-Path $tool 'bin\Overtone.Pilot.Tests.exe') kayit $empty.FullName $out
+    if ($LASTEXITCODE) { Write-Host 'Acilis kaydi alinamadi; paket yine calisir.' }
+}
 Write-Host "`nHazir: $exe"

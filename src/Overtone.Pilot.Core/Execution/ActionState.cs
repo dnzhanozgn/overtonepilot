@@ -135,7 +135,9 @@ public sealed class ActionState(LiveGateway live)
 
     public static bool SameNotes(JsonNode? a, JsonNode? b)
     {
-        static List<(double, double, double)> Key(JsonNode? n) => [.. (n as JsonArray ?? []).OfType<JsonObject>().Select(x => (LiveGateway.D(x["pitch"]) ?? 0, Math.Round(LiveGateway.D(x["start_time"]) ?? 0, 4), Math.Round(LiveGateway.D(x["duration"]) ?? 0, 4))).Order()];
+        // Kullanıcının sonradan verdiği vurgu da bir değişikliktir; yalnız perde ve yere bakmak onu gözden kaçırır.
+        static List<string> Key(JsonNode? n) => [.. (n as JsonArray ?? []).OfType<JsonObject>().Select(x => string.Join('|', new[] { "pitch", "start_time", "duration", "velocity", "probability", "velocity_deviation", "release_velocity" }
+            .Select(k => LiveGateway.D(x[k])?.ToString("0.###", CultureInfo.InvariantCulture))) + '|' + LiveGateway.B(x["mute"])).Order(StringComparer.Ordinal)];
         return Key(a).SequenceEqual(Key(b));
     }
 }

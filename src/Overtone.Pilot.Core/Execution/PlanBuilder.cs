@@ -9,6 +9,8 @@ public sealed record DraftStep(string Kind, string TrackId, double? NewValue, st
 public sealed record DraftProposal(string Title, string Goal, string Section, string Basis, string BasisKind, string ExpectedEffect, string Risk, string Verification, string? Advice, IReadOnlyList<DraftStep> Steps, IReadOnlyList<string> SourceIds)
 {
     public IReadOnlyList<DraftAction> Actions { get; init; } = [];
+    /// <summary>Bu plan uygulandıktan sonra planlanacak aşama. Boşsa iş bu planla biter.</summary>
+    public string? Next { get; init; }
 }
 
 /// <summary>Ham isteği şema, izin, kilit ve aralık denetiminden geçirip uygulanabilir adıma çevirir.</summary>
