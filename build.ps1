@@ -4,7 +4,8 @@
 #   .\build.ps1 -Zip        paylaşılacak ZIP'i de üretir: publish\OvertonePilot-<sürüm>-win-x64.zip
 #   .\build.ps1 -Out <klasör>  paketi başka bir klasöre üretir
 #   .\build.ps1 -Live        açık Live setini salt okunur sınayan testi de çalıştırır
-param([switch]$SkipTests, [switch]$Live, [switch]$Zip, [string]$Out = 'publish\win-x64')
+#   .\build.ps1 -LiveYazma   yalnız "Pilot Deneme" adlı boş sette yazıp geri alan denemeyi çalıştırır, paket üretmez
+param([switch]$SkipTests, [switch]$Live, [switch]$LiveYazma, [switch]$Zip, [string]$Out = 'publish\win-x64')
 $ErrorActionPreference = 'Stop'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_NOLOGO = '1'
@@ -14,6 +15,12 @@ Set-Location $PSScriptRoot
 $own = Join-Path $env:USERPROFILE '.dotnet\dotnet.exe'
 $dotnet = if (Test-Path $own) { $env:DOTNET_ROOT = Split-Path $own; $own } else { 'dotnet' }
 function Invoke-Dotnet { & $dotnet @args; if ($LASTEXITCODE) { throw "dotnet $($args[0]) basarisiz ($LASTEXITCODE)" } }
+
+if ($LiveYazma) {
+    $env:OVERTONE_LIVE_WRITE = (New-Item -ItemType Directory -Force 'artifacts\live-deneme').FullName
+    Invoke-Dotnet test tests/Overtone.Pilot.Tests --filter 'Kategori=GercekLiveYazma' --logger 'console;verbosity=detailed'
+    return
+}
 
 if (-not $SkipTests) {
     Invoke-Dotnet restore OvertonePilot.slnx --locked-mode

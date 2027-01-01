@@ -100,6 +100,16 @@ public sealed class RealLiveTests(ITestOutputHelper output)
                 A("load_browser_item", """{"uri":"device:Limiter","track_type":"master"}"""),
             ],
             [
+                A("insert_device", """{"device_name":"EQ Eight","track_type":"master"}"""),
+                A("insert_device", """{"device_name":"Glue Compressor","track_type":"master"}"""),
+                A("insert_device", """{"device_name":"Limiter","track_type":"master"}"""),
+            ],
+            [
+                A("create_track", """{"kind":"audio","name":"Deneme"}"""),
+                A("load_browser_item", $$"""{"uri":"device:EQ Eight","track_index":{{at}}}"""),
+                A("set_device_parameter", $$"""{"track_index":{{at}},"device_index":0,"values":{"1 Filter On A":1,"1 Frequency A":"150 Hz"} }"""),
+            ],
+            [
                 A("create_track", """{"kind":"midi","name":"Pad"}"""),
                 A("load_browser_item", $$"""{"uri":"device:Drift","track_index":{{at}}}"""),
                 A("write_clip_notation", $$"""{"track_index":{{at}},"clip_index":0,"notation":"1|1 C3","length":16}"""),
@@ -113,6 +123,15 @@ public sealed class RealLiveTests(ITestOutputHelper output)
             foreach (var x in steps) output.WriteLine($"{x.Title}: {x.Detail}");
             Assert.Empty(issues);
         }
+        // Ses dosyası: ses kanalında reddedilir, yeni MIDI kanalında kabul edilir.
+        var handles = new HandleBook();
+        var samples = new ActionPlanner(g, new LockBook(), handles, devices);
+        var (uri, name2) = RealWriteTests.FirstSample(handles.Mask(await g.ReadRawAsync("search_browser", new() { ["query"] = "kick", ["category"] = "samples", ["max_results"] = 50 }, default)));
+        output.WriteLine($"örnek: {name2}");
+        if (before.Tracks.FirstOrDefault(t => t.Type == "audio") is { } audio)
+            Assert.Single((await samples.BuildAsync([A("load_browser_item", new JsonObject { ["uri"] = uri, ["track_index"] = audio.Index }.ToJsonString())], await g.GetSessionAsync(default), before, default)).Issues);
+        Assert.Empty((await samples.BuildAsync([A("create_track", """{"kind":"midi","name":"Deneme"}"""), A("load_browser_item", new JsonObject { ["uri"] = uri, ["track_index"] = at }.ToJsonString())], await g.GetSessionAsync(default), before, default)).Issues);
+
         var live11 = (await g.GetSessionAsync(default)).LiveVersion.StartsWith("11.");
         if (live11) Assert.Single((await planner.BuildAsync([A("move_device", "{}")], await g.GetSessionAsync(default), before, default)).Issues);
 
