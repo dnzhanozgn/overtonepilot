@@ -1,210 +1,97 @@
-# Overtone Pilot
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/Overtone-Pilot.png">
+    <img src="assets/Overtone-Pilot-Light-UI.png" alt="Overtone Pilot" width="520">
+  </picture>
+</p>
 
-BeyondIQ Labs'in Overtone serisinden, Ableton Live 11 ve 12 Suite için Windows x64 masaüstü miks, mastering ve aranjman asistanı. Pilot açık seti okur, ses dosyalarını ölçer, en fazla üç öneri sunar ve yalnız onayladığını uygular. Kanal, klip, nota, cihaz, otomasyon ve aranjman işlerini AbletonMCP araçlarıyla, Arrangement kliplerini çoğaltma, taşıma ve warp işlerini kendi köprüsüyle yapar.
+<p align="center"><b>The sound engineer sitting next to you in Ableton Live.</b><br>
+<a href="README.tr.md">Türkçe</a> · <a href="#getting-started">Getting started</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="mailto:contact@beyondiqlabs.com">contact@beyondiqlabs.com</a></p>
 
-## Çalıştırma
+Overtone Pilot is a Windows desktop assistant for mixing, mastering and arrangement. It reads your open Live set, talks it through with you like an experienced engineer, and shows a clear plan. You approve it, Pilot carries it out in Live and checks the result.
 
-`publish\win-x64\OvertonePilot.exe` dosyasını aç. .NET kurulumu gerekmez. Klasörü bir bütün olarak taşı; EXE yanındaki dosyalara ihtiyaç duyar.
+> "The chorus is too full. Separate the kick and bass a little, but keep the drum groove. Show me what you'll do first."
 
-Live bağlantısı için kurulu olması gerekenler:
+You are the captain. Pilot doesn't add musical ideas you didn't ask for, and when you say "arrange my project" it works only with your own clips.
 
-- `%USERPROFILE%\ableton-mcp\venv\Scripts\mcp-server-ableton-live.exe` (2.0.1). Başka yerdeyse Ayarlar'dan seç.
-- Live'da `AbletonMCP` Control Surface (Remote Script 2.0.1, protokol 2).
+<p align="center"><img src="docs/welcome.png" alt="Pilot's welcome screen: Review my project, Arrange my project, Review my mix, Build a mastering chain" width="440"></p>
 
-Live kapalıyken WAV açma, ölçüm ve A/B dinleme çalışır. Ölçüm için sunucu dosyası yine gerekir.
+## What it can do
 
-## Dil
+- **Review your project.** It looks at tracks, clips, notes, devices and arrangement, then tells you what works and what it would fix first.
+- **Mix and master.** It loads and sets Live's devices, adjusts pan, sends and parameters, and builds complete chains.
+- **Arrange.** It copies, moves and mutes your clips to shape intros, builds, drops and endings.
+- **Listen.** It can play a section in Live and have it heard by an audio model, then relate that to your tracks.
+- **Measure.** LUFS, true peak, RMS, crest factor, spectral balance, stereo width and phase correlation, plus loudness-matched A/B.
+- **Add new parts when you ask.** With Suno connected it generates real audio. Without it, Pilot writes the part as MIDI.
+- **Look things up.** It has built-in guides on mixing, mastering, genres and Live, and searches the books you add to your own library.
+- **Keep you company.** Minimise it and Mono, the studio cat, stays on screen and dances to your tempo.
 
-Pilot İngilizce açılır. **Settings > Language** ile English, Türkçe, Deutsch, Español, Français, Italiano, Português (Brasil), Русский, 日本語, 한국어 ve 简体中文 arasında geçilir; değişiklik hemen görünür. Pilot arayüzün dilinde değil, senin yazdığın dilde yanıt verir. "Dur", "geri al", "projeye dokunma" gibi sözler arayüz dilinde, İngilizcede ve Türkçede her zaman anlaşılır. Aşağıdaki adlar Türkçe arayüze göredir.
+The interface comes in 11 languages, and Pilot replies in the language you write in.
 
-Açılışta Pilot birkaç dilde selam verir. Tıklarsan veya bir tuşa basarsan hemen geçer. Windows'ta animasyonlar kapalıysa görünmez.
+## You stay in control
 
-## Kullanım
+- Pilot writes to your set only after you approve a plan. Listening to a section needs no approval: it plays that section and records it on a temporary track.
+- It re-reads the set right before every change and stops if something moved.
+- Undo restores only what Pilot changed. Steps that can't be undone are marked before you approve.
+- Locked tracks are never touched.
+- Each message shows exactly what was sent to the model. Audio never goes to Claude; a mono copy goes to Google only when you connect Gemini and Pilot listens.
+- Your API keys stay in Windows Credential Manager.
 
-- **Projeyi incele:** Pilot seni karşılar, projene bakar ve bir ses mühendisi gibi yorum yapar. Plan çıkarmaz, projeye yazmaz. Yorum için Claude anahtarı gerekir.
-- **Hazır mesajlar:** Açılışta "Projeyi aranje et", "Mix'i incele" ve "Mastering chain kur" tek dokunuşla gider.
-- **Mesaj kutusu:** Ne duyduğunu ve neyin değişmesini istediğini yaz. "Projeye dokunma" gibi ifadeler o istekte yazmayı kapatır.
-- **＋ menüsü:** WAV aç, ekran karesi ekle, elle adım hazırla.
-- **Bölüm seç:** Locator, mevcut loop veya ölçü aralığı.
-- **Yeni sohbet** (kalem): üst şeritte, menünün yanında. Konuşmayı, hedefi ve kısıtları temizler; uygulanan işlemler Geçmiş'te kalır. Pilot çalışırken kapalıdır.
-- **☰ menüsü:** Kanallar (kilit ve arama), Ses (ölçüm ve A/B), Geçmiş (Koru, Geri al), Kaynaklar, Yalnız incele, Üstte tut, Bağlantılar, Ayarlar.
-- **Durdur:** Yeni yazmaları hemen keser.
+## What you need
 
-### Pilot nasıl çalışır
+| | |
+|---|---|
+| **Windows x64** | Windows 10 or 11 |
+| **Ableton Live Suite** | 11 or 12. Some features need 12 |
+| **[AbletonMCP](https://github.com/wstierhout/ableton-live-mcp) 2.0.1** | Server and Control Surface. This is how Pilot talks to Live |
+| **Claude API key** | Your own key. Needed for chat and plans |
+| **Gemini API key** | Optional. Lets Pilot hear your music |
+| **Suno Pro or Premier** | Optional. Generates new sounds |
 
-- Çalışırken konuşur: ne anladığını, neye baktığını ve ne bulduğunu yazar. O an ne yaptığı sohbetin sonunda görünür.
-- "Aranje et", "düzenle", "uzat" gibi isteklerde yalnız projedeki kendi parçalarınla çalışır. Yeni kanal açan plan bu isteklerde uygulanamaz.
-- Pilot kendiliğinden beste yapmaz. Sen yeni bir parça istersen Suno bağlıyken sesi Suno'dan üretir, Suno yoksa ya da planın ses üretmeye yetmiyorsa parçayı kendisi MIDI olarak yazar. Hazır beat ve melodi üreteçleri hiçbir istekte kullanılamaz. Senin MIDI'lerini kopyalar ve düzeltir, kütüphanendeki hazır sesleri yerleştirebilir. Plan yeni kanal açacaksa kartta turuncu yazar.
-- Pilot, yalnız Arrangement'ta duran kliplerini de çoğaltıp taşıyabilir. Bunun için Pilot köprüsünü kur (aşağıda). Köprü yoksa yalnız Session'daki klipleri dizer.
+API usage is billed to you by each provider.
 
-### Mono, küçültülmüş görünüm
+## Getting started
 
-Pilot'u küçültünce ekranda yalnız stüdyo kedisi Mono kalır.
-
-- Bir kez tıkla: son yanıt ve tek satırlık mesaj alanı açılır. Aynı sohbet, aynı taslak. Enter gönderir, Esc kapatır ve odağı önceki pencereye verir.
-- Çift tıkla veya balondaki büyütme düğmesine bas: ana pencere geri gelir. Görev çubuğundaki Pilot da aynı işi yapar.
-- Sürükleyince yeri değişir ve saklanır.
-- Onay bekleyen bir şey varsa balon bunu söyler; onay yalnız ana pencerede verilir.
-- Fareyle üstüne gelince dans eder, fareyi çekince oturur. Müzik yoksa projenin temposunu kullanır. Otururken nefes alır, göz kırpar, kuyruğunu oynatır, arada bir bakınır. Windows'ta animasyonlar kapalıysa kımıldamaz.
-- Live veya Pilot'un oynatıcısı çalarken ritme uyar. Konumu Live'dan saniyede bir okur; mikrofonu veya sistem sesini açmaz. Pilot'un oynatıcısında vuruş yalnız Live'dan alınmış kayıtta bilinir, diğer dosyalarda Mono dinler.
-- ☰ menüsündeki **Küçültünce Mono'yu göster** işaretini kaldırırsan Mono çıkmaz; Pilot her zamanki gibi görev çubuğuna iner.
-- Mono ve balonu hep üstte durur. **Üstte tut** ayarı yalnız ana pencereyi etkiler.
-
-### Uzmanlık ve kitaplık
-
-- Pakete gömülü uzmanlık dosyaları (kaynakta `skills` klasörü) Pilot'a bir işin nasıl yapılacağını anlatır: miks incelemesi, kick ve bas, EQ, vokal, davul, derinlik, seviyeler, aranjman, mastering öncesi denetim, mastering zinciri, ses yüksekliği, dinleme. Hepsi her konuşmada hazırdır; Pilot işe uyanı kullanır.
-- Niş el kitapları (kaynakta `handbook` klasörü) türleri, 808 ve sub, groove, warp, yönlendirme, Live cihazları, faz, onarım, ses tasarımı, geçişler ve MIDI yazımını anlatır. Modele yalnız adları ve konuları gider; Pilot gereken bir ikisini o anda açar, böylece yanıtlar yavaşlamaz.
-- Pilot ne yaptığını işlem günlüğünden bilir: açık sette uyguladığı planlar, dayanakları, eski ve yeni değerler ve geri alınanlar modele gider. Kitaplıktaki belgelerin adları da gider; içerikleri yalnız aranan kısa pasajlar olarak gider.
-- Kitaplık, veri klasöründeki `Books` klasöründen okunur. `books.json` içinde künyesi olan PDF, Markdown ve TXT dosyaları açılışta bir kez dizinlenir. Biçimi: `[{"file":"kitap.pdf","title":"Ad","author":"Yazar","license":"Lisans","url":"Adres"}]`
-- Kendi belgelerini **Kaynaklar** panelinden de ekleyebilirsin. Kullanma hakkın olduğunu onaylaman gerekir.
-- Pilot aradığı kitabı ve yanıtın dayandığı kaynağı yazar. Belgenin tamamı buluta gitmez, yalnız bulunan kısa pasajlar gider.
-- Kitaplar paketin içinde gelmez; her birinin lisansı ayrıdır.
-
-### Planlar
-
-Pilot büyük işlerde bütün adımları sırasıyla ve hedefiyle gösterir. **Planı uygula** dediğinde adımları tek tek yürütür, her adımdan önce seti yeniden denetler ve sonucu Live'dan okur. Bir adım kesinleşmezse kalanlar çalışmaz; yalnız locator gibi başka adımın dayanmadığı bir çağrının reddi planı durdurmaz.
-
-- **Geri al**, Pilot'un eklediği kanal, cihaz ve klipleri kaldırır, değiştirdiği değerleri eski hâline getirir. Sonradan elle değiştirdiğin parçaya dokunmaz.
-- Plan birden çok kanala dokunduysa **Kanalı geri al** yalnız o kanaldaki değişiklikleri kaldırır, gerisi kalır.
-- **Ölçerek uygula**, tek izinle bölümü kaydeder, planı uygular, aynı bölümü yeniden kaydeder ve ikisini eşit yükseklikte karşılaştırır. Önceki hâl kaydedilemezse plan uygulanmaz. Kayıt bütün miksindir, tek kanalı ölçmez.
-- Silme, üstüne yazma ve otomasyon gibi geri alınamayan adımlar **Planı uygula** düğmesinin hemen üstünde turuncu yazar. Onay tektir.
-- Plan yarıda kalırsa veya iş aşamalıysa Pilot sıradaki planı kendisi hazırlar; "devam" yazman gerekmez. O plan da sen onaylamadan uygulanmaz.
-- Denetimden geçmeyen plan sana gelmeden önce modele düzelttirilir.
-- Live'ın ayrıca okutmadığı sonuçlar "Live işlemi tamamladığını bildirdi" diye gösterilir.
-
-### Bağlantılar
-
-Pilot'un tam çalışması için Ableton Live, Claude, Gemini ve Pilot köprüsü bağlı olmalı. Suno isteğe bağlıdır ve uyarıya girmez. Eksik varsa açılış ekranı hangisi olduğunu yazar; yanındaki **Bağlan** ya da ☰ menüsündeki **Bağlantılar** hepsini tek pencerede kurdurur. Hepsi bağlanınca uyarı kalkar.
-
-### Suno
-
-İsteğe bağlı. Suno yeni sesleri (riser, geçiş, perküsyon, doku) gerçek ses olarak üretir. Bağlamazsan Pilot istediğin yeni parçayı MIDI olarak yazar ve Live'ın sesleriyle çalar. Suno planın ses üretmeye yetmiyorsa Pilot bunu hatırlar ve aynı parçayı kendiliğinden MIDI planı olarak hazırlar; planını yükseltince yeniden bağlanman yeter.
-
-**Bağlan** deyince tarayıcında Suno'nun giriş sayfası açılır, girişi orada yaparsın. Pilot parolanı görmez; yenileme anahtarı Windows Kimlik Bilgileri Yöneticisi'nde durur.
-
-Projeye yeni bir şey istediğinde ("17. ölçüden önce bir riser koy") Pilot sohbete bir ses kartı koyar:
-
-1. Kart Suno'ya gidecek tarifi, tempoyu, tonu ve sesin projedeki yerini gösterir. **Üret** demeden kredi harcanmaz.
-2. Suno iki ses üretir, ikisini de karttan dinlersin. Karttaki kredi ikisinin toplamıdır.
-3. **Projeye koy** sesi yeni bir kanala yerleştirir. Geri alma diğer planlardaki gibidir. İndirmek Suno indirme hakkı istiyorsa düğmede yazar.
-
-Suno'ya yalnız tarif, ad, tempo ve ton gider; proje, kanal veya ses gitmez. Dosyalar `Müzik\Overtone Pilot\Suno` klasöründe durur ve Live onlara oradan bağlanır. Ses üretmek Suno Pro ya da Premier, yerleştirmek Live 12.0.5 ve sonrası ister. "Aranje et" gibi düzenleme işlerinde ses kartı çıkmaz. Kütüphaneni değiştirme izni istenmez. **Bağlantıyı kes** girişi bilgisayardan siler ve Suno'dan da geçersiz kılmasını ister.
-
-### Claude anahtarı
-
-**Bağlantılar** penceresine kendi Claude API anahtarını gir. Anahtar yalnız Windows Kimlik Bilgileri Yöneticisi'nde durur; ayar dosyasına ve günlüğe yazılmaz. Pilot ortam değişkenlerindeki anahtarları veya başka uygulamaların oturumunu kullanmaz. Anahtar yokken yalnız model özellikleri kapalıdır.
-
-Varsayılan model `claude-opus-5-6`. Bu model API hesabında 30 günlük veri saklama ister; hesabın sıfır saklama kullanıyorsa Ayarlar'dan başka bir model seç.
-
-### Çalışma hızı
-
-İleti kutusunun solundaki **Hız** düğmesine her basışta sıradakine geçer, bir sonraki iletiden başlayarak geçerlidir. Ayarlar'da da durur.
-
-- **Hızlı**: az okur, kısa yanıtlar. Sohbet, tek soru ve küçük değişiklikler için.
-- **Dengeli**: günlük kullanım.
-- **Özenli**: daha çok okur ve düşünür, daha uzun sürer. Büyük aranjman ve mastering için.
-
-Hangi hızı seçersen seç, Pilot sen yazarken projeyi ve araç listesini önden okur; gönderince yalnız değişeni sorar. Okumaları model daha yazarken başlar. Uygulamayı açar açmaz yazdığın ilk ileti bağlantının kurulmasını bekler. Claude'a bağlantı yazmaya başlayınca açılır; gönderene kadar hiçbir metin gitmez.
-
-Her yanıtın ne kadar sürdüğü, içeriği olmadan, günlük dosyasına `model:` satırı olarak yazılır.
-
-Bölüm dinlemek her hızda gerçek zamanda sürer. Onay ve geri alma kuralları hızla değişmez; her yazmadan hemen önce set ve eski değer yeniden okunur.
-
-Uygulama, açılışta hangi kodun hazırlandığını veri klasöründeki `startup` dosyasına not eder ve sonraki açılışta bunu öteki çekirdeklerde önden yapar. Kişisel bilgi içermez; silinirse yeniden oluşur.
-
-#### Hızı ölçmek
-
-`tests/olcum` hazır bir paketin kendi dosyalarıyla aynı işleri koşturur, böylece iki sürüm karşılaştırılabilir. EXE'yi görünmeyen ayrı bir masaüstünde, verinin bir kopyasıyla açar; Live'ı yalnız `canli` senaryosu ve açılış ölçümü okur, hiçbiri yazmaz ve Claude'a istek göndermez.
+There is no ready-made download yet, so build it from source. You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```powershell
-dotnet build tests/olcum -c Release "-p:Pilot=$PWD\publish\win-x64" -o $env:TEMP\olcum
-& $env:TEMP\olcum\Overtone.Pilot.Tests.exe acilis C:\veri-kopyasi "$PWD\publish\win-x64"
+git clone https://github.com/dnzhanozgn/overtonepilot.git
+cd overtonepilot
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -SkipTests
+.\publish\win-x64\OvertonePilot.exe
 ```
 
-Senaryolar: `acilis`, `gonder`, `gonder-yazarak`, `plan`, `uygula`, `okuma`, `akis`, `kitaplik`, `pencere-oncesi`, `canli`. 0.2.19 ve öncesi `-p:DefineConstants=ONCE` ile derlenir.
+Then open **Connections** in Pilot, add your keys and install the Pilot bridge. The bridge is a small Live extension for copying, moving and warping clips in the Arrangement.
 
-### Pilot'un kulağı
+Without Live running, you can still open, measure and compare WAV files.
 
-Claude ses dinleyemez. Pilot sesi Google'ın Gemini modeline dinletir, duyduklarını projenle birlikte yorumlar.
+The [Turkish README](README.tr.md) is the full manual for now. Translating it would be a great first contribution.
 
-1. Google AI Studio'dan bir Gemini API anahtarı al, **Bağlantılar** penceresinde Gemini satırına gir. Anahtar Windows Kimlik Bilgileri Yöneticisi'nde durur.
-2. "Dinle" de ya da "miksim nasıl duyuluyor?" diye sor. Pilot ilgili ölçüleri Live'da çalıp dinler, kart çıkarmaz. Bir bölüm seçtiysen yalnız orayı dinler; bölümün yanındaki **Pilot'a dinlet** aynı işi tek dokunuşla yapar. WAV da bırakabilirsin.
-3. Dinlerken çalan Live durur, açık kayıt kolları geçici olarak kapanıp sonunda geri açılır. Bölümün başında locator yoksa Pilot oraya bir an için locator koyup siler; Live başka türlü o noktadan çalmaya başlamaz. **Durdur** her an keser. Her seferinde sorulmasını istersen Ayarlar'dan **Ses Google'a gitmeden önce bana sor**'u aç.
+## The work behind it
 
-- Google'a dosyanın kendisi değil, seçilen aralığın tek kanala indirilmiş bir kopyası gider. Yanında tempo ve soru gider; dosya adı, yol ve kanal listesi gitmez. Saklama kapalı istenir.
-- Ücretsiz Gemini anahtarında Google gönderilen sesi ürünlerini geliştirmek için kullanabilir ve insanlar inceleyebilir. Faturalandırma açık projede kullanmaz. Yayınlanmamış müzik için faturalı anahtar kullan.
-- Gemini sesi tek kanallı ve düşük çözünürlükte işler. Stereo genişlik, faz, kesin seviye ve en üst tizler için Pilot ölçümü esas alır.
-- Bir dinleme en çok 400 saniye sürer. Önceki ve sonraki hâl birlikte, eşit yükseklikte dinletilir.
-- Varsayılan model `gemini-helium`. Yoğunsa Pilot birkaç saniye arayla yeniden dener, olmazsa aynı anahtarla `gemini-3.8-flash` ve `gemini-3.5-flash-lite` modellerine geçer.
+Pilot started from a simple wish: an assistant that feels like a real engineer in the room, not a robot with a beat generator. Getting there meant listening to what felt wrong and fixing it, version after version, in the middle of real music sessions.
 
-### Buluta ne gider
+What went into it so far:
 
-İletin yazdığın anda gider. Gidenin tamamı sohbetteki **Modele gidenler** satırında durur. Göndermeden önce görüp onaylamak istersen Ayarlar'dan aç; ekran karesi bu ayardan bağımsız olarak her zaman sorulur. Özette mesajın, izinler, kanal adları ve değerleri, Arrangement klipleri, AbletonMCP araç listesi, ölçümler, ilgili kısa pasajlar ve eklediysen tek ekran karesi bulunur. Model gerekirse kanalları, cihazları, klipleri, notaları ve Live tarayıcısını okuyabilir; bu okumalar sohbette görünür. Tarayıcı adresleri ve dosya yolları numarayla değiştirilir. Dosya yolları ve belgelerin tamamı bilgisayarında kalır. Ses Claude'a hiç gitmez; yalnız Gemini anahtarı ekleyip Pilot'a dinlettiğinde bir kopyası Google'a gider.
+- **349 automated tests**, plus 14 for the Live bridge, covering renamed tracks, locked targets, partial failures, timeouts and selective undo.
+- **About 19,000 lines** of app, bridge and test code.
+- **39 engineering guides**, from kick and bass to phase, groove and mastering.
+- **11 interface languages.**
+- **Measured speed work.** Checking a three-option plan dropped from 1.15 to 0.37 seconds on a real Live set.
+- **Mono**, drawn pose by pose, with idle moves and a dance that follows the tempo.
+- Many rounds on details you may never notice, such as a plus sign half a pixel off centre.
 
-## Güvenlik kuralları
+Overtone Pilot is designed and directed by Denizhan Özgün at BeyondIQ Labs and developed together with Claude Code. It stands on the work of others too: [AbletonMCP](https://github.com/wstierhout/ableton-live-mcp) by Wouter Stierhout, NAudio, PdfPig, SQLite and the .NET community.
 
-- Model çıktısı doğrudan çalışmaz. Uygulama hedefi, kilidi, aralığı ve eski değeri kendisi denetler.
-- Yazmadan hemen önce set, kanal kimliği, sıra ve eski değer yeniden okunur. Biri değiştiyse işlem durur.
-- Kayıtlı cihaz otomasyonu olan parametreye yazılmaz. Mikser otomasyonu okunamadığında senden onay ister.
-- Zaman aşımında yazma tekrarlanmaz; önce Live'daki değer ve işlem kaydı okunur.
-- Geri al, yalnız Pilot'un yazdığı ve sonradan değişmemiş değerleri geri yükler. Live'ın Ctrl+Z'sini kullanmaz.
-- Klip aranjmana yerleştirilince Live imleci de oraya taşır. Geri al imleci eski yerine koyar; çalma sürüyorsa veya imleci sen taşıdıysan dokunmaz.
-- Kilitli kanala hiçbir plan dokunamaz. Grup kanalı silinmez ve çoğaltılmaz.
-- Toplu komut, genel geri alma ve seti kaydetme plana giremez.
-- Bölüm kaydı gerçek zamanlıdır ve ayrıca izin ister. Transport çalıyorsa veya bir kanalın kayıt kolu açıksa başlamaz.
+## Project status
 
-## Pilot köprüsü
+Pilot is young and under active testing. Save your set before you apply large plans, and tell us when something feels off.
 
-AbletonMCP'nin sunmadığı işler için Live'ın içinde çalışan küçük bir eklenti. Arrangement klibini warp, transpoze ve notalarıyla kopyalar, taşır, susturur; warp noktalarını ve Arrangement'taki MIDI notalarını düzenler; locator'ı siler, Live 12'de adını da yazar. AbletonMCP kurulumuna dokunmaz.
+## Contributing
 
-1. Pilot'ta **Bağlantılar > Pilot köprüsü > Kur** de. Dosyalar `Belgeler\Ableton\User Library\Remote Scripts\OvertonePilot` klasörüne kopyalanır.
-2. Live'ı yeniden başlat. **MIDI ayarlarında** boş bir Control Surface satırında **OvertonePilot**'u seç. AbletonMCP kendi satırında kalsın.
-3. Bağlantılar penceresi "Bağlı" der.
+Bug reports, ideas, code, translations and engineering know-how are all welcome. You don't need to be a programmer: the guides in `skills` and `handbook` are plain text. Start with [CONTRIBUTING.md](CONTRIBUTING.md), open an issue, or write to [contact@beyondiqlabs.com](mailto:contact@beyondiqlabs.com).
 
-Köprü yalnız bu bilgisayardan bağlanan ve anahtarı bilen programa yanıt verir; port ve anahtar her Live açılışında değişir. Kaldırmak için Live'da satırı "None" yap ve klasörü sil.
+## License
 
-## Live sürümüne bağlı sınırlar
-
-- Yerleşik cihazlar Live tarayıcısından yüklenir ve zincirin sonuna gelir. Cihaz taşıma ve rack zinciri ekleme Live 12.3 ister.
-- Dosyadan ses klibi oluşturma Live 12.0.5, Simpler sesini değiştirme 12.4 ister.
-- Live 11'de locator eklenir ama adı yazılamaz.
-- Köprü yokken Arrangement'taki klip kopyalanamaz. Arrangement'ta doğrudan boş MIDI klibi açmak Live 12 ister.
-- Klibin sıfırıncı vuruşuna otomasyon noktası yalnız AbletonMCP bunu desteklediğini bildirdiğinde yazılır.
-- Live seti dışarıdan kaydettirmez. Kaydetmek için Live'da Ctrl+S kullan.
-- Fader dB karşılığı doğrulanamadığı için ses düzeyi 0–1 arasında ham değerle gösterilir ve dB ile değiştirilmez.
-
-## Veriler
-
-`%LOCALAPPDATA%\BeyondIQ Labs\Overtone Pilot` klasöründe ayarlar, işlem günlüğü, belge dizini ve uygulama günlüğü durur. Örnek ayar dosyası: `samples\settings.ornek.json`. Başka bir klasör kullanmak için `OVERTONE_PILOT_DATA` ortam değişkenini ver.
-
-## Derleme
-
-.NET SDK 10.0.4xx gerekir. Paket sürümleri `packages.lock.json` ile sabittir.
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1
-```
-
-Betik testleri çalıştırır ve paketi `publish\win-x64` klasörüne üretir. `-SkipTests` yalnız paketler. `-Live`, açık Live setini salt okunur sınayan testi de ekler.
-
-## Testler
-
-| Grup | Ne sınar | Nasıl çalışır |
-|---|---|---|
-| `Adaptor` | Yürütücü, araç planları, bağlantı, kayıt, model katmanı, bilgi tabanı, kabul senaryoları | Bellekte çalışan sahte Live ve sahte HTTP |
-| `Kitaplik` | Gerçek kitaplıkta 40 İngilizce ve Türkçe soruyla aramanın doğru yeri bulması | `OVERTONE_BOOKS=<books.json bulunan klasör>` |
-| `YerelWav` | Sessiz, mono, farklı seviyeli ve uzun dosya ölçümü | Kurulu sunucu, Live'a çağrı yok |
-| `GercekLive` | Açık setin salt okunur incelemesi | `OVERTONE_LIVE=1` |
-| `GercekLiveYazma` | Boş ve kaydedilmemiş sette kanal, cihaz, klip ve aranjman yazıp hepsini geri alma. Set boş değilse yazmaz | `OVERTONE_LIVE_WRITE=<günlük klasörü>` |
-| `GercekEkran` | Test penceresinden tek kare ve tek tıklama | `OVERTONE_SCREEN=1`, kısa süre fareyi kullanır |
-
-## Klasörler
-
-- `src/Overtone.Pilot.Core`: bağlantı, ölçüm, yürütücü, model sağlayıcısı, bilgi tabanı, ekran.
-- `src/Overtone.Pilot.App`: WPF arayüzü.
-- `prompts`: sürüm takibindeki sistem talimatı ve yanıt kuralları. `skills`: temel uzmanlık dosyaları. `handbook`: istenince açılan niş el kitapları.
-- `tests`: otomatik testler. `samples`: örnek ayar ve belge.
-
-Metinler `src/Overtone.Pilot.Core/Localization` klasöründeki `strings.<dil>.json` dosyalarındadır. Yeni dil için aynı anahtarlarla bir dosya eklemek yeterlidir; ayarlarda kendiliğinden görünür. Mono'nun çizimleri `src/Overtone.Pilot.App/Assets/Mono` klasöründedir.
-
-MIT lisansı: [LICENSE](LICENSE).
+[MIT](LICENSE). Overtone Pilot is made by BeyondIQ Labs. It is an independent project, not affiliated with or endorsed by Ableton, Anthropic, Google or Suno.

@@ -25,7 +25,7 @@ if (-not $SkipTests) {
 $out = Join-Path $PSScriptRoot 'publish\win-x64'
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 Invoke-Dotnet publish src/Overtone.Pilot.App -c Release -r win-x64 --self-contained true -o $out
-Copy-Item README.md, samples -Destination $out -Recurse -Force -ErrorAction SilentlyContinue
+Copy-Item README.md, README.tr.md, LICENSE, samples -Destination $out -Recurse -Force -ErrorAction SilentlyContinue
 $exe = Join-Path $out 'OvertonePilot.exe'
 # Açılış kaydı: EXE, görünmeyen ayrı bir masaüstünde boş veriyle bir kez açılıp kapanır; yeni sürümün ilk açılışı da hızlı olur.
 if (Get-Process OvertonePilot -ErrorAction SilentlyContinue) { Write-Host 'Pilot acik, acilis kaydi atlandi; ilk acilista kendisi olusur.' }
