@@ -234,7 +234,7 @@ Pilot basit bir istekle başladı: hazır beat basan bir robot değil, odada ger
 
 Bugüne kadar içine girenler:
 
-- **349 otomatik test** ve köprü için 14 test daha: yinelenen kanal adları, kilitli hedefler, yarım kalan planlar, zaman aşımı, seçici geri alma.
+- **351 otomatik test** ve köprü için 14 test daha: yinelenen kanal adları, kilitli hedefler, yarım kalan planlar, zaman aşımı, seçici geri alma.
 - Uygulama, köprü ve testlerle birlikte **yaklaşık 19 bin satır** kod.
 - Kick ve bastan faza, groove'dan mastering'e **39 uzmanlık kılavuzu**.
 - **11 arayüz dili.**
