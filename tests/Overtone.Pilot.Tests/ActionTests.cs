@@ -86,11 +86,32 @@ public sealed class ActionTests : IDisposable
         Assert.Equal(2, _live.Writes.Count(w => w.Tool == "load_browser_item"));
     }
 
+    /// <summary>Live 11 cihazı adıyla ekletmez; plan reddedilmek yerine aynı cihazı zincirin sonuna tarayıcıdan yükler.</summary>
+    [Fact]
+    public async Task Live_11de_adiyla_istenen_cihaz_tarayicidan_yuklenir()
+    {
+        var (steps, issues) = await Plan(A("insert_device", """{"track_type":"master","device_name":"Glue Compressor"}"""), A("insert_device", """{"track_type":"master","device_name":"limiter","device_index":-1}"""),
+            A("set_device_parameter", """{"track_type":"master","device_index":1,"values":{"Ceiling":"-1.00 dB"}}"""), A("insert_device", """{"track_index":0,"device_name":"Drift"}"""));
+        Assert.Empty(issues);
+        Assert.Equal("Limiter", steps[2].DeviceName);
+        _live.BrowserForgets = true;
+        Assert.All(await Apply(steps), r => Assert.True(r.Ok, r.Message));
+        Assert.Equal(["Glue Compressor", "Limiter"], _live.Master.Devices.Select(d => d.Name));
+        Assert.DoesNotContain(_live.Writes, w => w.Tool == "insert_device");
+        Assert.Contains("12.3", Assert.Single((await Plan(A("insert_device", """{"track_index":0,"device_name":"Limiter","device_index":0}"""))).Issues).Reason);
+    }
+
+    [Theory]
+    [InlineData("query:AudioFx#EQ%20&%20Filters:EQ%20Eight", "audio_effects/EQ & Filters")]
+    [InlineData("query:AudioFx#EQ%20Eight", null)]
+    [InlineData("userfolder:C%3A#a:b", null)]
+    public void Tarayici_adresinden_klasor_bulunur(string uri, string? folder) => Assert.Equal(folder, HandleBook.FolderOf(uri));
+
     [Fact]
     public async Task Tazeleme_aramasi_olmazsa_yukleme_yine_denenir()
     {
         var (steps, _) = await Plan(Mastering);
-        _live.Before = (tool, _) => { if (tool == "search_browser") throw new McpTimeoutException("süre doldu"); };
+        _live.Before = (tool, _) => { if (tool is "search_browser" or "browse_library") throw new McpTimeoutException("süre doldu"); };
         Assert.All(await Apply(steps), r => Assert.True(r.Ok, r.Message));
     }
 
@@ -253,7 +274,7 @@ public sealed class ActionTests : IDisposable
     [InlineData("save_set", "{}")]
     [InlineData("record_section", "{}")]
     [InlineData("set_session_settings", """{"record_mode":true}""")]
-    [InlineData("insert_device", """{"track_index":0,"device_name":"Limiter"}""")]
+    [InlineData("insert_device", """{"track_index":0,"device_name":"Limiter","device_index":0}""")]
     [InlineData("move_device", """{"src_track_index":0,"src_device_index":0,"dst_track_index":1}""")]
     [InlineData("create_clip", """{"track_index":0,"clip_index":0,"audio_path":"C:\\x.wav"}""")]
     [InlineData("load_browser_item", """{"uri":"query:uydurma","track_index":0}""")]

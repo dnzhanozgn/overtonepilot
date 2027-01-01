@@ -34,7 +34,23 @@ public static class ActionCatalog
     public static bool Minor(string tool) => tool is "create_locator" or "edit_locator" || Kinds.GetValueOrDefault(tool) == ActionKind.Passing;
 
     /// <summary>Live 11 locator eklenmesine izin verir, adının yazılmasına vermez.</summary>
-    public static bool NamesLocators(SessionInfo live) => Version.TryParse(live.LiveVersion, out var v) && v.Major >= 12;
+    public static bool NamesLocators(SessionInfo live) => AtLeast(live, "12.0");
+
+    /// <summary>Dosyadan ses klibi açılabiliyor mu? Açılamıyorsa Suno'ya ses ürettirilmez; kredi harcanır ama ses projeye konamaz.</summary>
+    public static bool PlacesAudio(SessionInfo live) => AtLeast(live, AudioClips);
+
+    private const string AudioClips = "12.0.5";
+    private static bool AtLeast(SessionInfo live, string v) => Version.TryParse(live.LiveVersion, out var have) && have >= Version.Parse(v);
+
+    /// <summary>Live 12.3'ten önce cihaz adıyla eklenemez, ama zincirin sonuna tarayıcıdan yüklenebilir. Yeri belirtilmiş cihaz çevrilmez.</summary>
+    public static DraftAction ForThisLive(DraftAction d, SessionInfo live)
+    {
+        if (d.Tool != "insert_device" || AtLeast(live, "12.3") || LiveGateway.S(d.Arguments["device_name"]) is not { Length: > 0 } name) return d;
+        if (d.Arguments["rack_index"] is not null || d.Arguments["chain_index"] is not null || (LiveGateway.I(d.Arguments["device_index"]) ?? -1) != -1) return d;
+        var a = new JsonObject { ["uri"] = "device:" + name.Trim() };
+        foreach (var k in new[] { "track_index", "track_type" }) if (d.Arguments[k] is { } v) a[k] = v.DeepClone();
+        return d with { Tool = "load_browser_item", Arguments = a };
+    }
 
     /// <summary>Kendi akışı olan ya da onaylanan plandan fazlasını yapabilen araçlar.</summary>
     private static readonly HashSet<string> Closed = ["batch_commands", "history", "save_set", "record_section"];
@@ -50,13 +66,13 @@ public static class ActionCatalog
         if (!tools.ContainsKey(tool) && Kinds[tool] == ActionKind.Bridge) return L.T(tools.ContainsKey("read_clips") ? "action.bridgeLive12" : "action.needsBridge");
         if (!tools.ContainsKey(tool)) return L.F("feature.toolMissing", tool);
         if (live.BridgeProtocol < LiveInstallation.ExpectedProtocol) return L.F("feature.protocol", live.BridgeProtocol);
-        string? Needs(string v) => Version.TryParse(live.LiveVersion, out var have) && have >= Version.Parse(v) ? null : L.F("action.needsLive", v, live.LiveVersion);
+        string? Needs(string v) => AtLeast(live, v) ? null : L.F("action.needsLive", v, live.LiveVersion);
         return tool switch
         {
             "insert_device" => Needs("12.3") is { } r ? r + " " + L.T("action.useBrowser") : null,
             "move_device" or "insert_rack_chain" => Needs("12.3"),
             "replace_simpler_sample" => Needs("12.4"),
-            "create_clip" when a?["audio_path"] is not null => Needs("12.0.5"),
+            "create_clip" when a?["audio_path"] is not null => Needs(AudioClips),
             "create_track" when (string?)a?["kind"] == "take_lane" => Needs("12.2"),
             "load_browser_item" when a?["device_index"] is not null => Needs("12.3"),
             "write_automation" when (a?["points"] as JsonArray)?.OfType<JsonObject>().Any(p => LiveGateway.D(p["time"]) == 0) == true => live.Capabilities.Contains("automation_zero_boundary") ? null : L.T("action.automationZero"),

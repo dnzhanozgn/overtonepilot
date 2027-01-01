@@ -262,6 +262,25 @@ public sealed class RealWriteTests(ITestOutputHelper output) : IAsyncLifetime
             Assert.True(JsonNode.DeepEquals(x, y), $"kopya farklı:\n{x.ToJsonString()}\n{y.ToJsonString()}");
         }
 
+        var modern = ActionCatalog.PlacesAudio(await _g.GetSessionAsync(default));
+        if (!modern)
+        {
+            // Live 11: dosyadan ses klibi, Arrangement'ta boş klip ve locator adı yok. Kalan her şey MIDI klibiyle denenir.
+            await ApplyAsync("yuva", A("write_clip_notation", $$"""{"track_index":{{midi}},"clip_index":0,"notation":"1|1 C3 v64 p0.7\n1|3 E3","length":8}"""));
+            await ApplyAsync("yerleştir", A("duplicate_to_arrangement", $$"""{"track_index":{{midi}},"clip_index":0,"destination_time":0}"""));
+            await ApplyAsync("kopya", A("copy_arrangement_clip", $$"""{"track_index":{{midi}},"arrangement_clip_index":0,"destination_time":16,"count":2}"""));
+            await SameAsync(midi, 0, 2);
+            await ApplyAsync("taşı", A("move_arrangement_clip", $$"""{"track_index":{{midi}},"arrangement_clip_index":2,"destination_time":40}"""));
+            await SameAsync(midi, 0, 2);
+            await ApplyAsync("ayar", A("set_arrangement_clip", $$"""{"track_index":{{midi}},"arrangement_clip_index":1,"muted":true,"name":"Deneme"}"""));
+            await ApplyAsync("nota", A("write_arrangement_notes", $$"""{"track_index":{{midi}},"arrangement_clip_index":1,"notes":[{"pitch":67,"start_time":1,"duration":1}],"replace":true}"""));
+            output.WriteLine("midi: " + await Line(midi));
+            await ApplyAsync("locator", A("create_locator", """{"time":32,"name":"Nakarat"}"""));
+            await ApplyAsync("locator sil", A("edit_locator", """{"op":"delete","time":32}"""));
+            foreach (var b in _batches.AsEnumerable().Reverse().ToList()) if (_journal.Items.Any(r => r.Batch == b && r.CanUndo)) Assert.True(await UndoAsync(b), b);
+            return;
+        }
+
         var wav = Wav.Sine(Path.Combine(Environment.GetEnvironmentVariable(LiveWriteFactAttribute.Variable)!, "pilot-deneme.wav"), 4, 0.1f);
         var file = LiveGateway.S(_handles.Mask(JsonValue.Create(wav)))!;
         await ApplyAsync("ses", A("create_clip", new JsonObject { ["track_index"] = audio, ["clip_index"] = 0, ["audio_path"] = file }.ToJsonString()));

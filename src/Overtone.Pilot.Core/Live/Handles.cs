@@ -21,6 +21,9 @@ public sealed partial class HandleBook
     };
     /// <summary>Adresin bulunduğu tarayıcı klasörü. Tanınmıyorsa null.</summary>
     public static string? RootOf(string uri) => uri.StartsWith("query:", StringComparison.OrdinalIgnoreCase) ? Roots.GetValueOrDefault(uri[6..].Split('#', ':')[0]) : null;
+    /// <summary>Adres bir alt klasördeyse tarayıcıdaki yolu: "query:AudioFx#Dynamics:Limiter" → "audio_effects/Dynamics".</summary>
+    public static string? FolderOf(string uri) => RootOf(uri) is { } root && uri.Split('#', 2) is [_, var inside] && inside.Split(':') is { Length: > 1 } parts
+        ? string.Join('/', parts[..^1].Select(Uri.UnescapeDataString).Prepend(root)) : null;
     /// <summary>Öğe bir ses dosyası mı? Live onu cihaz olarak değil, MIDI kanalında Simpler ile açar.</summary>
     public static bool IsSample(string name) => Path.GetExtension(name).ToLowerInvariant() is ".wav" or ".aif" or ".aiff" or ".flac" or ".mp3" or ".ogg" or ".m4a";
 

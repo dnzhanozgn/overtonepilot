@@ -43,7 +43,7 @@ The interface comes in 11 languages, and Pilot replies in the language you write
 | | |
 |---|---|
 | **Windows x64** | Windows 10 or 11 |
-| **Ableton Live Suite** | 11 or 12. Some features need 12 |
+| **Ableton Live Suite** | 11 or 12. [Some features need 12](#live-11) |
 | **Claude API key** | Your own key. Needed for chat and plans |
 | **Gemini API key** | Optional. Lets Pilot hear your music |
 | **Suno Pro or Premier** | Optional. Generates new sounds |
@@ -72,6 +72,19 @@ Without Live running, you can still open, measure and compare WAV files.
 
 The [Turkish README](README.tr.md) is the full manual for now. Translating it would be a great first contribution.
 
+### Live 11
+
+Pilot runs in Live 11 Suite and tells you when it is connected to it. These features need Live 12:
+
+| Feature | Needs |
+|---|---|
+| Naming locators, opening an empty MIDI clip right in the Arrangement | Live 12 |
+| Placing audio files and Suno sounds in your project | Live 12.0.5 |
+| Moving devices, adding rack chains, inserting a device at a chosen spot | Live 12.3 |
+| Swapping the sample in Simpler | Live 12.4 |
+
+In Live 11, Pilot adds new devices to the end of the chain and writes new parts as MIDI.
+
 ### Build from source
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
@@ -89,7 +102,7 @@ Pilot started from a simple wish: an assistant that feels like a real engineer i
 
 What went into it so far:
 
-- **398 automated tests**, plus 14 for the Live bridge, covering renamed tracks, locked targets, partial failures, timeouts and selective undo.
+- **403 automated tests**, plus 14 for the Live bridge, covering renamed tracks, locked targets, partial failures, timeouts and selective undo.
 - **About 19,000 lines** of app, bridge and test code.
 - **39 engineering guides**, from kick and bass to phase, groove and mastering.
 - **11 interface languages.**

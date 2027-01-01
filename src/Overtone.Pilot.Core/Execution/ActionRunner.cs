@@ -169,12 +169,21 @@ public sealed class ActionRunner(LiveGateway live, ActionJournal journal, LockBo
     }
 
     /// <summary>
-    /// Sunucu tarayıcı öğelerini bir dakika hatırlar; onay daha uzun sürerse adresi bulamaz ve yüklemeyi reddeder. Aynı ad yeniden aranınca hatırlar.
+    /// Sunucu tarayıcı öğelerini bir dakika hatırlar; onay daha uzun sürerse adresi bulamaz ve yüklemeyi reddeder. Öğenin klasörü yeniden okununca
+    /// ya da aynı ad aranınca hatırlar. Live 11'de efektler alt klasörlerdedir ve arama oraya inmez; bu yüzden önce klasöre bakılır.
     /// Yalnız okur. Arama olmazsa yükleme yine denenir, son sözü Live söyler.
     /// </summary>
     private async Task FreshenAsync(string item, string? uri, CancellationToken ct)
     {
-        if (uri is null || !live.Tools.ContainsKey("search_browser")) return;
+        if (uri is null) return;
+        if (HandleBook.FolderOf(uri) is { } folder && live.Tools.ContainsKey("browse_library"))
+            try
+            {
+                var found = await live.ReadRawAsync("browse_library", new() { ["path"] = folder }, ct).ConfigureAwait(false);
+                if ((found["items"] as JsonArray ?? []).Any(x => LiveGateway.S(x?["uri"]) == uri)) return;
+            }
+            catch (Exception e) when (e is LiveToolException or McpException) { }
+        if (!live.Tools.ContainsKey("search_browser")) return;
         try { await live.ReadRawAsync("search_browser", new() { ["query"] = item, ["category"] = HandleBook.RootOf(uri), ["max_results"] = 100 }, ct).ConfigureAwait(false); }
         catch (Exception e) when (e is LiveToolException or McpException) { }
     }

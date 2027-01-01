@@ -28,6 +28,8 @@
   "live.restart": "Live 안의 Pilot이 업데이트되었습니다. Live를 닫았다가 다시 여세요.",
   "live.restartPick": "Live를 닫았다가 다시 여세요. 그다음 Ctrl+,로 설정에 들어가 MIDI의 빈 Control Surface 줄에서 OvertonePilot을 고르세요.",
   "live.pick": "Live에서 Ctrl+,로 설정에 들어가 MIDI의 빈 Control Surface 줄에서 OvertonePilot을 고르세요. 한 번만 하면 됩니다.",
+  "live.older": "Live 11에 연결됨. Pilot은 작동하지만 일부 기능에는 Live 12가 필요합니다.",
+  "live.olderList": "Live 11에서 작동합니다. 다음 기능에는 Live 12가 필요합니다: 오디오 파일이나 Suno 사운드를 프로젝트에 넣기, 로케이터 이름 지정, 장치 이동, Simpler 샘플 교체.",
   "live.fieldMissing": "Live의 응답에 {0} 항목이 없습니다.",
 
   "section.loop": "루프, {0}마디",

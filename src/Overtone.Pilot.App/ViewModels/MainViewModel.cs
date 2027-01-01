@@ -274,6 +274,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         StatusText = !ServerOk ? ServerText : !LiveOk ? L.T(c.Status.Live == LiveState.BridgeOutdated ? "ui.bridgeOld" : "ui.liveOff")
             : c.Session is { } o ? $"{(string.IsNullOrEmpty(o.SetName) ? L.T("status.unsavedSet") : o.SetName)}  ·  {o.Tempo.ToString("0.##", L.Culture)} BPM  ·  {o.Numerator}/{o.Denominator}" : SetText;
         OnPropertyChanged(nameof(Features));
+        OnPropertyChanged(nameof(IsOlderLive));
         SyncLinks();
         Start = SetOk ? StartAction.Inspect : c.Status.Server == ServerState.Ready && !BridgeListening() ? StartAction.OpenWav : StartAction.Connect;
         if (c.Session is not { } s || c.Snapshot is not { } n)
