@@ -6,7 +6,7 @@
 </p>
 
 <p align="center"><b>Ableton Live'da yanında oturan ses mühendisi.</b><br>
-<a href="README.md">English</a> · <a href="#çalıştırma">Çalıştırma</a> · <a href="CONTRIBUTING.md#türkçe">Katkı</a> · <a href="https://discord.gg/TgUDGkwETA"><b>Discord</b></a> · <a href="mailto:contact@beyondiqlabs.com">contact@beyondiqlabs.com</a></p>
+<a href="README.md">English</a> · <a href="https://github.com/dnzhanozgn/overtonepilot/releases/latest"><b>İndir</b></a> · <a href="#çalıştırma">Çalıştırma</a> · <a href="CONTRIBUTING.md#türkçe">Katkı</a> · <a href="https://discord.gg/TgUDGkwETA"><b>Discord</b></a> · <a href="mailto:contact@beyondiqlabs.com">contact@beyondiqlabs.com</a></p>
 
 Overtone Pilot, Ableton Live 11 ve 12 Suite için miks, mastering ve aranjman asistanıdır. Açık projeni okur, deneyimli bir ses mühendisi gibi seninle konuşur ve ne yapacağını bir plan olarak gösterir. Sen onaylarsan Live'da uygular ve sonucu denetler.
 
@@ -25,7 +25,11 @@ Pilot genç bir proje ve hâlâ test ediliyor. Büyük planları uygulamadan ön
 
 ## Çalıştırma
 
-Hazır indirme henüz yok; önce [derle](#derleme). Sonra `publish\win-x64\OvertonePilot.exe` dosyasını aç. Açmak için .NET kurulumu gerekmez. Klasörü bir bütün olarak taşı; EXE yanındaki dosyalara ihtiyaç duyar.
+1. **[Son sürümden](https://github.com/dnzhanozgn/overtonepilot/releases/latest)** ZIP dosyasını indir.
+2. Sağ tıklayıp **Tümünü ayıkla** de. Klasörü bir bütün olarak taşı; EXE yanındaki dosyalara ihtiyaç duyar.
+3. **OvertonePilot.exe** dosyasını aç. .NET kurulumu gerekmez.
+
+Uygulama henüz dijital olarak imzalı değil, bu yüzden Windows SmartScreen uyarabilir. Dosyayı sürüm sayfasından indirdiysen ve açmak istiyorsan **Ek bilgi**, sonra **Yine de çalıştır** de. Dosyanın SHA-256 özeti sürüm sayfasında yazar. Kendin derlemek istersen: [Derleme](#derleme).
 
 Live bağlantısı için [AbletonMCP](https://github.com/wstierhout/ableton-live-mcp) kurulu olmalı:
 
@@ -206,7 +210,7 @@ Köprü yalnız bu bilgisayardan bağlanan ve anahtarı bilen programa yanıt ve
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-Betik testleri çalıştırır ve paketi `publish\win-x64` klasörüne üretir. `-SkipTests` yalnız paketler. `-Live`, açık Live setini salt okunur sınayan testi de ekler.
+Betik testleri çalıştırır ve paketi `publish\win-x64` klasörüne üretir. `-SkipTests` yalnız paketler, `-Zip` paylaşılacak ZIP dosyasını da üretir. `v0.2.23` gibi bir etiket gönderilince GitHub aynı betikle paketi derleyip Releases sayfasına koyar. `-Live`, açık Live setini salt okunur sınayan testi de ekler.
 
 ## Testler
 
