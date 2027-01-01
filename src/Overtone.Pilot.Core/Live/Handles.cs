@@ -15,7 +15,7 @@ public sealed partial class HandleBook
 
     public void Clear() { lock (_gate) _items.Clear(); }
 
-    private string Give(string prefix, string value, string label)
+    public string Give(string prefix, string value, string label)
     {
         lock (_gate)
         {

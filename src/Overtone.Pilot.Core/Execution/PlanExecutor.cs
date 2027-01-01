@@ -17,7 +17,7 @@ public sealed class PlanExecutor(ILiveReader live, ILiveWriter writer, Journal j
     public TimeSpan ProbeDelay { get; init; } = TimeSpan.FromSeconds(1.5);
 
     /// <param name="automationAcknowledged">Kullanıcı, okunamayan mikser otomasyonunu Live'da kontrol ettiğini bu plan için onayladı.</param>
-    public async Task<ExecutionReport> ApplyAsync(string title, PlanContext context, IReadOnlyList<PlanStep> steps, bool automationAcknowledged, IProgress<StepResult>? progress, CancellationToken ct)
+    public async Task<ExecutionReport> ApplyAsync(string title, PlanContext context, IReadOnlyList<PlanStep> steps, bool automationAcknowledged, IProgress<StepResult>? progress, CancellationToken ct, string? basis = null)
     {
         await _single.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -26,7 +26,7 @@ public sealed class PlanExecutor(ILiveReader live, ILiveWriter writer, Journal j
             var halted = false;
             foreach (var step in steps)
             {
-                var r = halted ? new StepResult(step, StepOutcome.NotRun, null, null, L.T("exec.notRun")) : await RunStepAsync(title, context, step, automationAcknowledged, ct).ConfigureAwait(false);
+                var r = halted ? new StepResult(step, StepOutcome.NotRun, null, null, L.T("exec.notRun")) : await RunStepAsync(title, basis, context, step, automationAcknowledged, ct).ConfigureAwait(false);
                 halted |= !r.Ok;
                 results.Add(r);
                 progress?.Report(r);
@@ -36,7 +36,7 @@ public sealed class PlanExecutor(ILiveReader live, ILiveWriter writer, Journal j
         finally { _single.Release(); }
     }
 
-    private async Task<StepResult> RunStepAsync(string title, PlanContext context, PlanStep step, bool acknowledged, CancellationToken ct)
+    private async Task<StepResult> RunStepAsync(string title, string? basis, PlanContext context, PlanStep step, bool acknowledged, CancellationToken ct)
     {
         StepResult Fail(StepOutcome o, string m) => new(step, o, null, null, m);
         if (stop.IsStopped || ct.IsCancellationRequested) return Fail(StepOutcome.Stopped, L.T("exec.stopped"));
@@ -56,7 +56,7 @@ public sealed class PlanExecutor(ILiveReader live, ILiveWriter writer, Journal j
             return Fail(StepOutcome.Stale, L.F("exec.valueChanged", PlanStep.Format(step.OldValue), PlanStep.Format(current.Value)));
         if (TargetReader.CheckValue(step.Target.Kind, current, step.NewValue, step.NewDisplay) is { } invalid) return Fail(StepOutcome.Blocked, invalid);
 
-        var entry = new JournalEntry(step.Id, DateTimeOffset.Now, context.Set, step.Target, title, current.Value, current.Display, step.NewValue, step.NewDisplay);
+        var entry = new JournalEntry(step.Id, DateTimeOffset.Now, context.Set, step.Target, title, current.Value, current.Display, step.NewValue, step.NewDisplay) { Basis = basis };
         // Kilit ve Durdur, okuma sürerken de değişmiş olabilir. Son denetim yazmaya bitişiktir.
         if (locks.IsLocked(step.Target.TrackId)) return Fail(StepOutcome.Blocked, L.T("plan.locked"));
         if (stop.IsStopped || ct.IsCancellationRequested) return Fail(StepOutcome.Stopped, L.T("exec.stopped"));

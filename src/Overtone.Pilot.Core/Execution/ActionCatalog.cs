@@ -5,7 +5,7 @@ using Overtone.Pilot.Core.Mcp;
 
 namespace Overtone.Pilot.Core.Execution;
 
-public enum ActionKind { Settings, AddsTracks, AddsDevice, WritesClip, WritesArrangement, Passing, Permanent }
+public enum ActionKind { Settings, AddsTracks, AddsDevice, WritesClip, WritesArrangement, Passing, Permanent, Bridge }
 
 /// <summary>
 /// AbletonMCP'nin yazan araçları ve Pilot'un onları nasıl ele aldığı. Tabloda olmayan araç çalıştırılmaz;
@@ -25,8 +25,16 @@ public static class ActionCatalog
         ["delete_track"] = ActionKind.Permanent, ["delete_device"] = ActionKind.Permanent, ["delete_clip"] = ActionKind.Permanent, ["delete_scene"] = ActionKind.Permanent, ["delete_arrangement_clip"] = ActionKind.Permanent,
         ["write_automation"] = ActionKind.Permanent, ["clear_automation"] = ActionKind.Permanent, ["create_locator"] = ActionKind.Permanent, ["manage_scene"] = ActionKind.Permanent,
         ["set_drum_pad"] = ActionKind.Permanent, ["rack_variation"] = ActionKind.Permanent, ["set_simpler_playback_mode"] = ActionKind.Permanent, ["replace_simpler_sample"] = ActionKind.Permanent,
+        ["copy_arrangement_clip"] = ActionKind.Bridge, ["move_arrangement_clip"] = ActionKind.Bridge, ["set_arrangement_clip"] = ActionKind.Bridge, ["write_arrangement_notes"] = ActionKind.Bridge,
+        ["edit_warp_markers"] = ActionKind.Bridge, ["create_arrangement_clip"] = ActionKind.Bridge, ["edit_locator"] = ActionKind.Bridge,
         ["set_device_routing"] = ActionKind.Permanent, ["set_plugin_state"] = ActionKind.Permanent, ["move_device"] = ActionKind.Permanent, ["insert_rack_chain"] = ActionKind.Permanent,
     };
+
+    /// <summary>Müziği değiştirmeyen, sonraki adımların dayanmadığı araçlar. Live bunlardan birini reddederse plan sürer.</summary>
+    public static bool Minor(string tool) => tool is "create_locator" or "edit_locator" || Kinds.GetValueOrDefault(tool) == ActionKind.Passing;
+
+    /// <summary>Live 11 locator eklenmesine izin verir, adının yazılmasına vermez.</summary>
+    public static bool NamesLocators(SessionInfo live) => Version.TryParse(live.LiveVersion, out var v) && v.Major >= 12;
 
     /// <summary>Kendi akışı olan ya da onaylanan plandan fazlasını yapabilen araçlar.</summary>
     private static readonly HashSet<string> Closed = ["batch_commands", "history", "save_set", "record_section"];
@@ -39,6 +47,7 @@ public static class ActionCatalog
     {
         if (Closed.Contains(tool)) return L.T("action.closed." + tool);
         if (!Kinds.ContainsKey(tool)) return L.F("action.unknown", tool);
+        if (!tools.ContainsKey(tool) && Kinds[tool] == ActionKind.Bridge) return L.T(tools.ContainsKey("read_clips") ? "action.bridgeLive12" : "action.needsBridge");
         if (!tools.ContainsKey(tool)) return L.F("feature.toolMissing", tool);
         if (live.BridgeProtocol < LiveInstallation.ExpectedProtocol) return L.F("feature.protocol", live.BridgeProtocol);
         string? Needs(string v) => Version.TryParse(live.LiveVersion, out var have) && have >= Version.Parse(v) ? null : L.F("action.needsLive", v, live.LiveVersion);
@@ -50,7 +59,7 @@ public static class ActionCatalog
             "create_clip" when a?["audio_path"] is not null => Needs("12.0.5"),
             "create_track" when (string?)a?["kind"] == "take_lane" => Needs("12.2"),
             "load_browser_item" when a?["device_index"] is not null => Needs("12.3"),
-            "write_automation" when (a?["points"] as JsonArray)?.OfType<JsonObject>().Any(p => LiveGateway.D(p["time"]) == 0) == true => Needs("12.4.16") is null ? null : L.T("action.automationZero"),
+            "write_automation" when (a?["points"] as JsonArray)?.OfType<JsonObject>().Any(p => LiveGateway.D(p["time"]) == 0) == true => live.Capabilities.Contains("automation_zero_boundary") ? null : L.T("action.automationZero"),
             _ => null,
         };
     }

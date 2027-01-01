@@ -60,5 +60,11 @@ public static class BarMath
         return new(L.F("section.bars", first, last), BarToBeat(first, beatsPerBar), BarToBeat(last + 1, beatsPerBar), SectionSource.Manual);
     }
 
-    public static string Describe(double start, double end, double beatsPerBar) => $"{BeatToBar(start, beatsPerBar):0.##}–{BeatToBar(end, beatsPerBar) - 1:0.##}";
+    /// <summary>Tam ölçülere oturan aralık ilk ve son ölçüsüyle, oturmayan aralık başlangıç ve bitiş noktasıyla yazılır.</summary>
+    public static string Describe(double start, double end, double beatsPerBar)
+    {
+        double a = BeatToBar(start, beatsPerBar), b = BeatToBar(end, beatsPerBar);
+        var whole = Math.Abs(a - Math.Round(a)) < 1e-3 && Math.Abs(b - Math.Round(b)) < 1e-3 && b - a > 0.5;
+        return $"{a:0.##}–{(whole ? b - 1 : b):0.##}";
+    }
 }

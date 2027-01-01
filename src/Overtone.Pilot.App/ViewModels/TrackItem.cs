@@ -36,6 +36,8 @@ public sealed partial class TrackItem(string id, LockBook locks) : ObservableObj
         if (!Devices.SequenceEqual(t.Devices)) Devices = t.Devices;
     }
 
+    public void Retranslate() => OnPropertyChanged(string.Empty);
+
     public void Filter(string text)
     {
         var f = TextFold.Fold(text);

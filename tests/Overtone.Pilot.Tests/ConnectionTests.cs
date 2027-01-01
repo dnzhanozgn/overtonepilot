@@ -49,6 +49,22 @@ public sealed class ConnectionTests
     }
 
     [Fact]
+    public async Task Yarida_birakilan_baslatma_sonraki_denemeyi_bozmaz()
+    {
+        var live = new FakeLive();
+        using var stop = new CancellationTokenSource();
+        live.Before = (tool, _) => { if (tool == "describe_capabilities") stop.Cancel(); stop.Token.ThrowIfCancellationRequested(); };
+        var starts = 0;
+        await using var c = new LiveConnection((_, _) => { starts++; return Task.FromResult<IServerHost>(new Host(live)); }, () => "x", NoLog);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => c.RefreshAsync(stop.Token));
+        Assert.Equal((ServerState.Stopped, null), (c.Status.Server, c.Gateway));
+        live.Before = null;
+        Assert.True(await c.RefreshAsync(default));
+        Assert.Equal((ServerState.Ready, 2), (c.Status.Server, starts));
+        Assert.NotNull(c.CapabilityMap);
+    }
+
+    [Fact]
     public async Task Sunucu_dosyasi_yoksa_durum_bunu_soyler()
     {
         await using var c = new LiveConnection((_, _) => throw new InvalidOperationException(), () => null, NoLog);
@@ -131,6 +147,13 @@ public sealed class ConnectionTests
         Assert.Equal(64, SectionResolver.Resolve("İkinci verse'ü sadeleştir", S(new("Verse 1", 0), new("Verse 2", 64))).Section!.StartBeat);
         Assert.Equal(SectionMatch.Ambiguous, SectionResolver.Resolve("İkinci verse'ü sadeleştir", S(new Locator("Verse 1", 0))).Match);
         Assert.Equal(SectionMatch.NotMentioned, SectionResolver.Resolve("Bas biraz kısılsın", S(new Locator("Verse 1", 0))).Match);
+        // Bölüm adı başka bir sözcüğün içinde, bir efektte veya nota değerinde aranmaz.
+        foreach (var other in (string[])["sana yüklediğim kitaplardan faydalandın mı?", "kitabı oku", "add a reverse reverb", "introduce yourself", "kemana biraz chorus ekle", "Chorus-Ensemble ekle", "dörtlük notalar çok sık", "abre o outro canal", "this is universe"])
+            Assert.Equal((other, SectionMatch.NotMentioned), (other, SectionResolver.Resolve(other, S(new Locator("Verse 1", 0))).Match));
+        // Ekli ve başka dildeki kullanım bölümdür.
+        foreach (var said in (string[])["kıtada bası kıs", "kıtaları sadeleştir", "nakaratlardaki pad", "nakarattan önce boşluk", "introsundan sonra", "chorus'u aç", "verselerde bas", "make the choruses bigger", "припева слишком много", "サビを大きく", "make the chorus bigger"])
+            Assert.Equal((said, true), (said, SectionResolver.Resolve(said, S()).Match == SectionMatch.Ambiguous));
+        Assert.Equal(SectionMatch.Ambiguous, SectionResolver.Resolve("verse çok uzun", S(new("Reverse FX", 0), new("Drop", 64))).Match);
         var bars = BarMath.FromBars(9, 16, 4);
         Assert.Equal((32, 64), (bars.StartBeat, bars.EndBeat));
     }

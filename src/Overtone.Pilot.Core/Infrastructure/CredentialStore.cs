@@ -14,6 +14,8 @@ public interface ICredentialStore
 /// <summary>Anahtar yalnız Windows Kimlik Bilgileri Yöneticisi'nde durur.</summary>
 public sealed class WindowsCredentialStore(string target = "BeyondIQ Labs/Overtone Pilot/Claude API") : ICredentialStore
 {
+    public const string Gemini = "BeyondIQ Labs/Overtone Pilot/Gemini API";
+    public const string Suno = "BeyondIQ Labs/Overtone Pilot/Suno";
     private const int Generic = 1, PersistLocalMachine = 2, NotFound = 1168;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

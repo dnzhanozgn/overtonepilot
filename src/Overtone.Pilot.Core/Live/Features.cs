@@ -3,7 +3,7 @@ using Overtone.Pilot.Core.Mcp;
 
 namespace Overtone.Pilot.Core.Live;
 
-public enum Feature { SessionRead, DeviceParameters, Arrangement, AudioAnalysis, AudioCompare, Record, TrackWrite, DeviceWrite, InsertDevice, NativeSave }
+public enum Feature { SessionRead, DeviceParameters, Arrangement, AudioAnalysis, AudioCompare, Record, TrackWrite, DeviceWrite, InsertDevice, Bridge, NativeSave }
 
 public sealed record FeatureState(Feature Feature, bool Enabled, string Reason)
 {
@@ -39,6 +39,7 @@ public static class FeatureTable
                 Feature.TrackWrite => Tool("set_track_settings") ?? Protocol() ?? Capability("stable_track_guards") ?? Capability("operation_receipts"),
                 Feature.DeviceWrite => Tool("set_device_parameter") ?? Protocol() ?? Capability("operation_receipts"),
                 Feature.InsertDevice => Tool("load_browser_item", "browse_library") ?? Protocol(),
+                Feature.Bridge => live.Capabilities.Contains(PilotBridge.Capability) ? null : L.T("action.needsBridge"),
                 Feature.NativeSave => L.F("feature.saveManual", live.LiveVersion),
                 _ => null,
             };

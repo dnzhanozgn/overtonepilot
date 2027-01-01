@@ -41,6 +41,22 @@ public sealed class ActionTests : IDisposable
         return await _runner.ApplyAsync("p", "Deneme", new(new(n.Scope, s.FilePath, s.SetName), [.. n.Tracks.Select(t => t.Id)]), steps, null, ct);
     }
 
+    [Fact]
+    public async Task Plan_kendi_kopya_kanalindaki_fazla_klibi_cikarabilir_ve_hepsi_geri_alinir()
+    {
+        var (steps, issues) = await Plan(A("duplicate_track", """{"track_index":1}"""), A("delete_arrangement_clip", """{"track_index":2,"arrangement_clip_index":1}"""));
+        Assert.Empty(issues);
+        Assert.True(steps[1].Reversible);
+        Assert.Contains("Bass B", steps[1].Detail);
+        Assert.All(await Apply(steps), r => Assert.True(r.Ok, r.Message));
+        Assert.Equal("Bass A", Assert.Single(_live.Tracks[2].Clips).Name);
+        Assert.Equal(2, _live.Tracks[1].Clips.Count);
+        // Kullanıcının kendi klibini silmek eskisi gibi geri alınamaz diye işaretlenir.
+        Assert.False((await Plan(A("delete_arrangement_clip", """{"track_index":1,"arrangement_clip_index":1}"""))).Steps[0].Reversible);
+        await _runner.UndoAsync("p", default);
+        Assert.Equal(["Kick", "Bass", "Gitar", "Gitar", "Davul"], _live.Tracks.Select(t => t.Name));
+    }
+
     private static readonly DraftAction[] Arrangement =
     [
         A("create_track", """{"kind":"midi","name":"Pad"}"""),
@@ -56,6 +72,44 @@ public sealed class ActionTests : IDisposable
         A("load_browser_item", """{"uri":"device:limiter","track_type":"master"}"""),
         A("set_device_parameter", """{"track_index":0,"track_type":"master","device_index":1,"values":{"Ceiling":"-1.00 dB"}}"""),
     ];
+
+    private static readonly DraftAction[] Clip =
+    [
+        A("write_clip_notation", """{"track_index":0,"clip_index":0,"notation":"1|1 C3","length":16}"""),
+        A("duplicate_to_arrangement", """{"track_index":0,"clip_index":0,"destination_time":32}"""),
+        A("duplicate_to_arrangement", """{"track_index":0,"clip_index":0,"destination_time":64}"""),
+    ];
+
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task Imlec_eski_yerine_doner_ama_kullanici_tasidiysa_kalir(bool moved)
+    {
+        _live.SongTime = 5;
+        var (steps, _) = await Plan(Clip);
+        Assert.Contains("imleci", steps[1].Detail);
+        Assert.All(await Apply(steps), x => Assert.True(x.Ok, x.Message));
+        Assert.Equal(64, _live.SongTime);
+        if (moved) _live.SongTime = 12;
+        Assert.All(await _runner.UndoAsync("p", default), x => Assert.True(x.Restored, x.Message));
+        Assert.Equal(moved ? 12 : 5, _live.SongTime);
+    }
+
+    [Fact]
+    public async Task Imlec_kanalla_birlikte_giden_kliplerde_de_eski_yerine_doner()
+    {
+        _live.SongTime = 5;
+        await Apply((await Plan(Arrangement)).Steps);
+        Assert.All(await _runner.UndoAsync("p", default), x => Assert.True(x.Restored, x.Message));
+        Assert.Equal(5, _live.SongTime);
+    }
+
+    [Fact]
+    public async Task Sonradan_velocity_verilen_klip_geri_almada_silinmez()
+    {
+        await Apply((await Plan(Clip[0])).Steps);
+        _live.Tracks[0].Slots[0].Notes[0]!["velocity"] = 64;
+        Assert.False(Assert.Single(await _runner.UndoAsync("p", default)).Restored);
+        Assert.True(_live.Tracks[0].Slots.ContainsKey(0));
+    }
 
     [Fact]
     public async Task Aranjman_plani_yeni_kanali_kurar_yerlestirir_ve_butunuyle_geri_alinir()
@@ -197,6 +251,50 @@ public sealed class ActionTests : IDisposable
         Assert.Equal(120, _live.Tempo);
     }
 
+    /// <summary>Live 11 locator adını yazdırmaz; bu yüzden aranjman yarıda kalmamalı.</summary>
+    [Fact]
+    public async Task Locator_adi_live11de_yazilmaz_reddedilse_de_plan_surer()
+    {
+        var (steps, issues) = await Plan(A("create_locator", """{"time":0,"name":"Intro"}"""), A("create_locator", """{"time":16}"""), A("set_track_settings", """{"track_index":0,"pan":0.25}"""));
+        Assert.Empty(issues);
+        Assert.Null(steps[0].Arguments["name"]);
+        Assert.Contains("Intro", steps[0].Detail);
+        _live.OnWrite = (tool, a) => tool == "create_locator" && (double)a["time"]! == 16 ? new(false, () => null, new("AbletonCommandError", "can't set attribute", MayHaveApplied: false)) : null;
+        Assert.Equal([ActionOutcome.Verified, ActionOutcome.NotApplied, ActionOutcome.Verified], (await Apply(steps)).Select(x => x.Outcome));
+        Assert.Equal(0.25, _live.Tracks[0].Pan);
+
+        _live.LiveVersion = "12.3";
+        Assert.Equal("Intro", (string?)(await Plan(A("create_locator", """{"time":0,"name":"Intro"}"""))).Steps.Single().Arguments["name"]);
+    }
+
+    [Fact]
+    public async Task Arrangement_klibi_adiyla_gosterilir_yeri_degistiyse_silinmez()
+    {
+        var (steps, issues) = await Plan(A("delete_arrangement_clip", """{"track_index":1,"arrangement_clip_index":1}"""), A("delete_arrangement_clip", """{"track_index":1,"arrangement_clip_index":0}"""));
+        Assert.Empty(issues);
+        Assert.Contains("Bass B", steps[0].Detail);
+        Assert.Contains("Bass A", steps[1].Detail);
+        Assert.All(await Apply(steps), x => Assert.Equal(ActionOutcome.Verified, x.Outcome));
+        Assert.Empty(_live.Tracks[1].Clips);
+
+        _live.Tracks[1].Clips = [("Bass A", 0, 32)];
+        (steps, _) = await Plan(A("delete_arrangement_clip", """{"track_index":1,"arrangement_clip_index":0}"""));
+        _live.Tracks[1].Clips.Insert(0, ("Kullanıcının klibi", 0, 8));
+        Assert.Equal(ActionOutcome.Stale, (await Apply(steps)).Single().Outcome);
+        Assert.Equal(2, _live.Tracks[1].Clips.Count);
+        Assert.Single((await Plan(A("delete_arrangement_clip", """{"track_index":1,"arrangement_clip_index":7}"""))).Issues);
+    }
+
+    [Fact]
+    public async Task Once_silinen_yere_yerlestirmek_ustune_yazma_sayilmaz()
+    {
+        _live.Tracks[1].Slots[0] = new("Bas", 8);
+        var (steps, _) = await Plan(A("delete_arrangement_clip", """{"track_index":1,"arrangement_clip_index":0}"""), A("duplicate_to_arrangement", """{"track_index":1,"clip_index":0,"destination_time":0}"""), A("transport", """{"action":"seek","time":0}"""));
+        Assert.Null(steps[1].Warning);
+        Assert.True(steps[1].Reversible);
+        Assert.All(await Apply(steps), x => Assert.Equal(ActionOutcome.Verified, x.Outcome));
+    }
+
     [Fact]
     public async Task Plan_surerken_kullanici_kanal_eklerse_durur()
     {
@@ -232,7 +330,7 @@ public sealed class ActionTests : IDisposable
     [Fact]
     public async Task Okuma_adresleri_gizler_yazan_araci_calistirmaz()
     {
-        var reads = new LiveReads(_g, _handles, new(_g), _planner);
+        var reads = new LiveReads(_g, _handles, new(_g));
         var text = await reads.ReadAsync("search_browser", """{"query":"kit"}""", default);
         Assert.DoesNotContain("gizli", text);
         Assert.Contains("item:1", text);
@@ -241,7 +339,6 @@ public sealed class ActionTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => reads.ReadAsync("inspect_als", """{"path":"C:\\baska.als"}""", default));
         await Assert.ThrowsAsync<InvalidOperationException>(() => reads.ReadAsync("analyze_audio_file", """{"path":"file:1"}""", default));
         Assert.Contains("Limiter", await reads.DevicesAsync(default));
-        Assert.Contains("HATA", await reads.CheckAsync([A("delete_track", """{"track_index":9}""")], default));
         var catalog = await reads.CatalogAsync([], default);
         Assert.Contains("move_device: KULLANILAMAZ", catalog);
         Assert.DoesNotContain("load_browser_item: KULLANILAMAZ", catalog);

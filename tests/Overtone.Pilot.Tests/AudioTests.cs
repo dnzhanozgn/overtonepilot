@@ -188,6 +188,96 @@ public sealed class RecordingTests
         Assert.Equal("j", (string?)_live.Writes.Last().Args["job_id"]);
     }
 
+    private void WithBridge() => _live.Tools = _live.Tools.Append(new("edit_locator", PilotBridge.Definitions["edit_locator"])).ToDictionary();
+
+    /// <summary>Sunucunun gerçek davranışı: konumu taşır ama Live kendi işaretinden çalar; bölümü kapsamayan kaydı kırpamaz ve kanalı bırakır.</summary>
+    private void RealRecorder(bool crops = true) => _live.Record = a =>
+    {
+        var (start, end) = (LiveGateway.D(a["start_beat"])!.Value, LiveGateway.D(a["end_beat"])!.Value);
+        var from = _live.PlayStart;
+        if (crops && from <= start) return new() { ["status"] = "completed", ["file_path"] = @"C:\r\a.wav", ["raw_file_path"] = @"C:\r\ham.wav", ["capture"] = new JsonObject { ["cropped"] = true } };
+        var bounce = new FakeTrack(77, "Bounce") { Clips = [("Bounce", from, Math.Max(end, from + 4.5))] };
+        _live.Tracks.Add(bounce);
+        return new() { ["status"] = "completed", ["track_id"] = _live.Id(bounce), ["file_path"] = @"C:\r\ham.wav", ["raw_file_path"] = @"C:\r\ham.wav", ["capture"] = new JsonObject { ["cropped"] = false } };
+    };
+
+    private async Task<RecordingResult> Listen() => await new RecordingService(_g).ListenAsync(_s, await F(), new HashSet<string>(), null, default);
+
+    [Fact]
+    public async Task Isaret_baska_yerdeyken_bolumun_basindaki_locatora_atlanir()
+    {
+        (_live.PlayStart, _live.Locators) = (384, [("1", 0), ("2", 32), ("3", 96)]);
+        RealRecorder();
+        var r = await Listen();
+        Assert.Equal((RecordingStatus.Completed, 32), (r.Status, _live.PlayStart));
+        Assert.NotNull(r.Source!.Range);
+        Assert.Empty(r.CleanupProblems);
+        Assert.Equal(["transport", "record_section"], _live.Writes.Select(w => w.Tool));
+    }
+
+    [Fact]
+    public async Task Locator_yoksa_gecici_konur_ve_kayittan_once_silinir()
+    {
+        (_live.PlayStart, _live.Locators) = (384, [("Son", 96)]);
+        WithBridge();
+        RealRecorder();
+        var r = await Listen();
+        Assert.Equal((RecordingStatus.Completed, 32), (r.Status, _live.PlayStart));
+        Assert.Equal([("Son", 96)], _live.Locators);
+        Assert.Equal(["edit_locator", "transport", "edit_locator", "record_section"], _live.Writes.Select(w => w.Tool));
+        Assert.Empty(r.CleanupProblems);
+    }
+
+    [Fact]
+    public async Task Gecici_locator_silinemezse_soylenir()
+    {
+        WithBridge();
+        RealRecorder();
+        _live.OnWrite = (tool, a) => tool == "edit_locator" && (string?)a["op"] == "delete" ? new(false, () => null, new("PilotBridgeError", "olmadı")) : null;
+        Assert.Contains((await Listen()).CleanupProblems, p => p.Contains("locator"));
+    }
+
+    [Theory]
+    [InlineData(false, 16)]  // loop 48'de bitiyor, araya girmiyor: önceki locator'dan çalınır
+    [InlineData(true, 384)]  // loop 24'te sarardı: atlanmaz
+    public async Task Kopru_yokken_onceki_locatordan_calinir_loop_araya_giriyorsa_calinmaz(bool wraps, double expected)
+    {
+        (_live.PlayStart, _live.Locators) = (384, [("A", 16)]);
+        (_live.LoopEnabled, _live.LoopStart, _live.LoopLength) = (true, 0, wraps ? 24 : 48);
+        RealRecorder();
+        var r = await Listen();
+        Assert.Equal(expected, _live.PlayStart);
+        Assert.Equal(wraps ? RecordingStatus.Failed : RecordingStatus.Completed, r.Status);
+    }
+
+    [Fact]
+    public async Task Yanlis_yeri_kaydettiyse_o_dosya_dinlenmez_gecici_kanal_kalmaz()
+    {
+        _live.PlayStart = 384;
+        RealRecorder();
+        var r = await Listen();
+        Assert.Equal(RecordingStatus.Failed, r.Status);
+        Assert.Null(r.Source);
+        Assert.Contains("locator", r.Message);
+        Assert.Empty(r.CleanupProblems);
+        Assert.DoesNotContain(_live.Tracks, t => t.Name == "Bounce");
+        // A/B kaydı da yanlış yeri bölüm diye almaz; oradaki ham kanal ise durur.
+        var ab = await new RecordingService(_g).RecordAsync(_s, AudioRole.Before, await F(), true, null, default);
+        Assert.Equal(RecordingStatus.Failed, ab.Status);
+        Assert.Contains(_live.Tracks, t => t.Name == "Bounce");
+    }
+
+    [Fact]
+    public async Task Kirpilamayan_ama_bolumu_kapsayan_kayitta_bolumun_yeri_bulunur()
+    {
+        _live.Locators = [("A", 24)];
+        RealRecorder(crops: false);
+        var r = await Listen();
+        Assert.Equal(RecordingStatus.Completed, r.Status);
+        Assert.Null(r.Source!.Range);
+        Assert.Equal(4, r.Offset!.Value, 6); // 8 vuruş, 120 BPM
+    }
+
     [Fact]
     public async Task Temiz_iptalde_sorun_bildirilmez()
     {

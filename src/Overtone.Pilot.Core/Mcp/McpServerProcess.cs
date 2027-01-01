@@ -43,6 +43,14 @@ public sealed class McpServerProcess : IAsyncDisposable
         return new(p, log);
     }
 
+    /// <summary>El sıkışma bitmeden vazgeçildi: sunucu Live'a henüz hiçbir şey göndermedi, toparlayacağı bir iş yok; kapanması beklenmez.</summary>
+    public async Task AbandonAsync()
+    {
+        _log.Write($"mcp abandon pid={_process.Id}");
+        try { _process.Kill(entireProcessTree: true); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException) { }
+        await DisposeAsync().ConfigureAwait(false);
+    }
+
     public async ValueTask DisposeAsync()
     {
         // stdin kapanınca sunucu süren kaydı temizler ve kendisi çıkar.

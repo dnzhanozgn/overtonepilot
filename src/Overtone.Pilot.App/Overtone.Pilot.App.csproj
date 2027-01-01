@@ -9,6 +9,8 @@
     <ApplicationIcon Condition="Exists('..\..\assets\Overtone-Pilot.ico')">..\..\assets\Overtone-Pilot.ico</ApplicationIcon>
     <Description>Overtone Pilot</Description>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- Ölçüm kodu eklemeden derler; açılış kısalır. -->
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
@@ -18,5 +20,9 @@
     <Resource Include="..\..\assets\Overtone-Pilot.png" Link="assets\Overtone-Pilot.png" Condition="Exists('..\..\assets\Overtone-Pilot.png')" />
     <Resource Include="..\..\assets\Overtone-Icon.png" Link="assets\Overtone-Icon.png" Condition="Exists('..\..\assets\Overtone-Icon.png')" />
     <Resource Include="..\..\assets\Overtone-Pilot.ico" Link="assets\Overtone-Pilot.ico" Condition="Exists('..\..\assets\Overtone-Pilot.ico')" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Overtone.Pilot.Tests" />
+    <None Update="Assets\Mono\*.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

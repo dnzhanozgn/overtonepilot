@@ -23,7 +23,7 @@ public sealed record ActionResult(ActionStep Step, ActionOutcome Outcome, string
     public bool Ok => Outcome is ActionOutcome.Verified or ActionOutcome.Accepted;
 }
 
-public enum UndoKind { Settings, Track, Device, Clip, Notes, Arrangement }
+public enum UndoKind { Settings, Track, Device, Clip, Notes, Arrangement, Bridge }
 
 /// <summary>Geri almak için gereken eski durum ve Pilot'un bıraktığı son durum. İkincisi değiştiyse geri alınmaz.</summary>
 public sealed record ActionUndo(UndoKind Kind, JsonObject Data);
@@ -31,5 +31,7 @@ public sealed record ActionUndo(UndoKind Kind, JsonObject Data);
 public sealed record ActionRecord(string Id, string Batch, DateTimeOffset Time, SetIdentity Set, string Proposal, string Tool, JsonObject Arguments, string Title, string Detail, IReadOnlyList<string> TrackIds,
     JournalStatus Status = JournalStatus.Pending, string? Note = null, ActionUndo? Undo = null, bool Kept = false)
 {
+    /// <summary>Planın dayanağı.</summary>
+    public string? Basis { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public bool CanUndo => !Kept && Undo is not null && (Status is JournalStatus.Verified or JournalStatus.Mismatch);
 }

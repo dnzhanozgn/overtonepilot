@@ -13,11 +13,32 @@ using Overtone.Pilot.Core.Knowledge;
 using Overtone.Pilot.Core.Live;
 using Overtone.Pilot.Core.Localization;
 using Overtone.Pilot.Core.Screen;
+using Overtone.Pilot.Core.Suno;
 
 namespace Overtone.Pilot.App;
 
 public partial class App : Application, IDialogs
 {
+    static App() => LearnStartup(new(Environment.GetEnvironmentVariable("OVERTONE_PILOT_DATA")), AppContext.BaseDirectory);
+
+    /// <summary>Açılışı hızlandırır: önceki açılışta derlenen kod, pencere kurulurken öteki çekirdeklerde hazırlanır. Yapılamazsa uygulama yalnız daha yavaş açılır.</summary>
+    internal static void LearnStartup(AppPaths paths, string app)
+    {
+        try
+        {
+            // Kayıt yalnız onu yazan derlemeye uyar.
+            var name = "pilot-" + typeof(App).Assembly.GetName().Version!.ToString(3);
+            Directory.CreateDirectory(paths.Startup);
+            foreach (var old in Directory.GetFiles(paths.Startup, "pilot-*").Where(f => Path.GetFileName(f) != name)) File.Delete(old);
+            var mine = Path.Combine(paths.Startup, name);
+            // Paketle gelen kayıt, yeni sürümün ilk açılışını da hızlandırır.
+            if (!File.Exists(mine) && File.Exists(Path.Combine(app, name))) File.Copy(Path.Combine(app, name), mine);
+            System.Runtime.ProfileOptimization.SetProfileRoot(paths.Startup);
+            System.Runtime.ProfileOptimization.StartProfile(name);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
     private Mutex? _instance;
     private MainViewModel? _main;
 
@@ -34,16 +55,27 @@ public partial class App : Application, IDialogs
         DispatcherUnhandledException += (_, x) => { log.Write("ui: " + x.Exception); MessageBox.Show(PilotLog.Redact(x.Exception.Message), "Overtone Pilot"); x.Handled = true; };
         TaskScheduler.UnobservedTaskException += (_, x) => { log.Write("task: " + x.Exception); x.SetObserved(); };
         var settings = PilotSettings.Load(paths.Settings);
-        L.Use(settings.Language);
-        var connection = new LiveConnection((p, ct) => McpProcessHost.StartAsync(p, log, ct), () => LiveInstallation.FindServer(settings.ServerPath), log);
+        L.Use(settings.UiLanguage);
+        var connection = new LiveConnection(async (p, ct) => new BridgedHost(await McpProcessHost.StartAsync(p, log, ct).ConfigureAwait(false), new PilotBridge(PilotBridge.DefaultStateFile)), () => LiveInstallation.FindServer(settings.ServerPath), log);
+        // En uzun bekleyiş sunucunun açılışıdır; pencere hazırlanırken başlar.
+        _ = Task.Run(async () => { try { await connection.EnsureServerAsync(CancellationToken.None); } catch (OperationCanceledException) { } });
+        var library = new Library(paths.Library, true);
+        var journal = new Journal(paths.Journal, true);
         var keys = new WindowsCredentialStore();
-        var services = new PilotServices(settings, paths, log, connection, new LockBook(), new StopGate(), new Journal(paths.Journal), new McpAudioAnalysis(() => connection.Gateway),
-            new AbPlayer(), new Library(paths.Library), new ClaudeProvider(keys, () => settings), keys, new Win32ScreenHost(), this,
-            a => { if (Dispatcher.CheckAccess()) a(); else Dispatcher.BeginInvoke(a, DispatcherPriority.Normal); });
+        var ears = new WindowsCredentialStore(WindowsCredentialStore.Gemini);
+        var suno = new SunoAccount(new WindowsCredentialStore(WindowsCredentialStore.Suno), log: log, toolsFile: paths.SunoTools);
+        // Live bu dosyalara bağlanır; uygulama kaldırılsa da silinmeyen, kullanıcının bildiği bir klasörde durur.
+        var sounds = new SunoSounds(suno, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Overtone Pilot", "Suno"), log: log);
+        var services = new PilotServices(settings, paths, log, connection, new LockBook(), new StopGate(), journal, new McpAudioAnalysis(() => connection.Gateway),
+            new AbPlayer(), library, new ClaudeProvider(keys, () => settings, log: log), keys, new GeminiListener(ears, () => settings, log: log), ears, new Win32ScreenHost(),
+            suno, sounds, this,
+            a => { if (Dispatcher.CheckAccess()) a(); else Dispatcher.BeginInvoke(a, DispatcherPriority.Normal); }) { LoadInBackground = true };
         _main = new MainViewModel(services);
         MainWindow = new MainWindow(_main, settings);
+        MainWindow.ContentRendered += (_, _) => log.Write($"startup: pencere {(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMilliseconds:0} ms");
         MainWindow.Show();
         _ = _main.PollAsync();
+        _ = _main.SyncBooksAsync();
         if (e.Args.Where(File.Exists).ToList() is { Count: > 0 } files) _ = _main.DropAsync(files);
     }
 
@@ -66,7 +98,15 @@ public partial class App : Application, IDialogs
     }
 
     public void OpenSettings() => new SettingsWindow(new SettingsViewModel(_main!.Services)) { Owner = MainWindow }.ShowDialog();
+    public void OpenConnections() => new ConnectionsWindow(new ConnectionsViewModel(_main!)) { Owner = Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? MainWindow }.ShowDialog();
     public void OpenScreen() => new ScreenWindow(_main!) { Owner = MainWindow }.ShowDialog();
+
+    public void OpenBrowser(Uri address)
+    {
+        // Kabuk yalnız web adresi açar; dosya veya komut buradan çalıştırılamaz.
+        if (address.Scheme != Uri.UriSchemeHttps) throw new ArgumentException(address.Scheme);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+    }
 
     protected override void OnExit(ExitEventArgs e) { _instance?.Dispose(); base.OnExit(e); }
 }
