@@ -6,7 +6,7 @@
 </p>
 
 <p align="center"><b>The sound engineer sitting next to you in Ableton Live.</b><br>
-<a href="README.tr.md">Türkçe</a> · <a href="#getting-started">Getting started</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="mailto:contact@beyondiqlabs.com">contact@beyondiqlabs.com</a></p>
+<a href="README.tr.md">Türkçe</a> · <a href="#getting-started">Getting started</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="https://discord.gg/TgUDGkwETA"><b>Discord</b></a> · <a href="mailto:contact@beyondiqlabs.com">contact@beyondiqlabs.com</a></p>
 
 Overtone Pilot is a Windows desktop assistant for mixing, mastering and arrangement. It reads your open Live set, talks it through with you like an experienced engineer, and shows a clear plan. You approve it, Pilot carries it out in Live and checks the result.
 
@@ -84,13 +84,17 @@ What went into it so far:
 
 Overtone Pilot is designed and directed by Denizhan Özgün at BeyondIQ Labs and developed together with Claude Code. It stands on the work of others too: [AbletonMCP](https://github.com/wstierhout/ableton-live-mcp) by Wouter Stierhout, NAudio, PdfPig, SQLite and the .NET community.
 
+## Join the community
+
+Come and talk mixing, arrangement and Pilot with us on **[Discord](https://discord.gg/TgUDGkwETA)**. Ask questions, share what you are working on, suggest ideas and tell us what feels off.
+
 ## Project status
 
 Pilot is young and under active testing. Save your set before you apply large plans, and tell us when something feels off.
 
 ## Contributing
 
-Bug reports, ideas, code, translations and engineering know-how are all welcome. You don't need to be a programmer: the guides in `skills` and `handbook` are plain text. Start with [CONTRIBUTING.md](CONTRIBUTING.md), open an issue, or write to [contact@beyondiqlabs.com](mailto:contact@beyondiqlabs.com).
+Bug reports, ideas, code, translations and engineering know-how are all welcome. You don't need to be a programmer: the guides in `skills` and `handbook` are plain text. Start with [CONTRIBUTING.md](CONTRIBUTING.md), open an issue, ask on [Discord](https://discord.gg/TgUDGkwETA), or write to [contact@beyondiqlabs.com](mailto:contact@beyondiqlabs.com).
 
 ## License
 
