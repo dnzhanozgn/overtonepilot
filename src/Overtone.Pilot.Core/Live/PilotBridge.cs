@@ -157,30 +157,42 @@ public sealed class BridgedHost(IServerHost inner, PilotBridge bridge) : IServer
     public async ValueTask DisposeAsync() { await bridge.DisposeAsync().ConfigureAwait(false); await inner.DisposeAsync().ConfigureAwait(false); }
 }
 
-/// <summary>Köprünün dosyaları. Yalnız kullanıcı ayarlardan isterse, kendi klasörüne kopyalanır; AbletonMCP'ye dokunulmaz.</summary>
+/// <summary>Pilot'un Live'ın içinde çalışan parçaları: kendi köprüsü ve yanında AbletonMCP. Yalnız kendi klasörüne yazılır; kullanıcının ayrıca kurduğu AbletonMCP'ye dokunulmaz.</summary>
 public static class BridgeFiles
 {
-    private static readonly string[] Names = ["__init__.py", "core.py"];
+    public const string Mcp = "ableton_mcp.py";
+    private static readonly string[] Names = ["__init__.py", "core.py", "tenant.py", Mcp, "LICENSE-AbletonMCP.txt"];
+    private static readonly Dictionary<string, byte[]> Content = Names.ToDictionary(n => n, Read);
 
-    public static string Folder(string? documents = null) =>
-        Path.Combine(documents ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Ableton", "User Library", "Remote Scripts", "OvertonePilot");
+    public static IReadOnlyList<string> Folders(string? documents = null) => [.. LiveInstallation.UserLibraries(documents).Select(l => Path.Combine(l, "Remote Scripts", "OvertonePilot"))];
 
-    /// <summary>null: kurulu değil. false: başka sürüm. true: güncel.</summary>
+    /// <summary>null: kurulu değil. false: eksik ya da başka sürüm. true: her User Library'de güncel.</summary>
     public static bool? Installed(string? documents = null)
     {
-        var dir = Folder(documents);
-        if (!File.Exists(Path.Combine(dir, Names[0]))) return null;
-        try { return Names.All(n => File.Exists(Path.Combine(dir, n)) && File.ReadAllBytes(Path.Combine(dir, n)).AsSpan().SequenceEqual(Read(n))); }
+        var all = Folders(documents);
+        if (!all.Any(d => File.Exists(Path.Combine(d, Names[0])))) return null;
+        try { return all.All(d => Names.All(n => Same(Path.Combine(d, n), Content[n]))); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    public static void Install(string? documents = null)
+    /// <summary>Parçaların son değiştiği an (UTC).</summary>
+    public static DateTime? Written(string? documents = null) =>
+        Folders(documents).SelectMany(d => Names.Select(n => Path.Combine(d, n))).Where(File.Exists).Select(f => (DateTime?)File.GetLastWriteTimeUtc(f)).Max();
+
+    /// <returns>Yazılan klasörler. Zaten güncel olan dosyaya dokunulmaz.</returns>
+    public static IReadOnlyList<string> Install(string? documents = null)
     {
-        var dir = Folder(documents);
-        if (!Directory.Exists(Path.GetFullPath(Path.Combine(dir, "..", "..")))) throw new DirectoryNotFoundException(L.T("bridge.noLibrary"));
-        Directory.CreateDirectory(dir);
-        foreach (var n in Names) File.WriteAllBytes(Path.Combine(dir, n), Read(n));
+        var all = Folders(documents);
+        if (all.Count == 0) throw new DirectoryNotFoundException(L.T("bridge.noLibrary"));
+        foreach (var d in all)
+        {
+            Directory.CreateDirectory(d);
+            foreach (var (n, c) in Content) if (Path.Combine(d, n) is var f && !Same(f, c)) File.WriteAllBytes(f, c);
+        }
+        return all;
     }
+
+    private static bool Same(string file, byte[] content) => new FileInfo(file) is { Exists: true } i && i.Length == content.Length && File.ReadAllBytes(file).AsSpan().SequenceEqual(content);
 
     private static byte[] Read(string name)
     {

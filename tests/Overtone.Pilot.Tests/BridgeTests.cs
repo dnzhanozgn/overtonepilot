@@ -237,8 +237,50 @@ public sealed class BridgeTests : IDisposable
         BridgeFiles.Install(_d.Root);
         Assert.True(BridgeFiles.Installed(_d.Root));
         Assert.Equal("x", File.ReadAllText(Path.Combine(scripts, "AbletonMCP", "__init__.py")));
-        Assert.Equal(["__init__.py", "core.py"], Directory.GetFiles(BridgeFiles.Folder(_d.Root)).Select(Path.GetFileName).Order());
-        File.AppendAllText(Path.Combine(BridgeFiles.Folder(_d.Root), "core.py"), "#");
+        var own = Assert.Single(BridgeFiles.Folders(_d.Root));
+        Assert.Equal(["LICENSE-AbletonMCP.txt", "__init__.py", "ableton_mcp.py", "core.py", "tenant.py"], Directory.GetFiles(own).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        File.AppendAllText(Path.Combine(own, "core.py"), "#");
         Assert.False(BridgeFiles.Installed(_d.Root));
+        // Yenilenirken yalnız değişen dosya yazılır; Live'ın yeniden açılması gerekip gerekmediği buna bakar.
+        var old = DateTime.UtcNow.AddDays(-1);
+        foreach (var f in Directory.GetFiles(own)) File.SetLastWriteTimeUtc(f, old);
+        BridgeFiles.Install(_d.Root);
+        Assert.Equal(["core.py"], Directory.GetFiles(own).Where(f => File.GetLastWriteTimeUtc(f) > old.AddHours(1)).Select(Path.GetFileName));
+        Assert.True(BridgeFiles.Written(_d.Root) > old.AddHours(1));
+    }
+
+    [Fact]
+    public void Pilotla_gelen_AbletonMCP_degistirilmemistir()
+    {
+        Directory.CreateDirectory(Path.Combine(_d.Root, "Ableton", "User Library"));
+        var file = Path.Combine(BridgeFiles.Install(_d.Root)[0], BridgeFiles.Mcp);
+        Assert.Equal("CCEE7F9C27B787BF4F4CCCC08B4635AAE37C8FC713E45BCF7B0DE03C54A6B694", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(file))));
+        var script = LiveInstallation.InspectRemoteScript(_d.Root);
+        Assert.Equal((true, LiveInstallation.ExpectedVersion, LiveInstallation.ExpectedProtocol), (script.Found, script.Version, script.Protocol));
+    }
+
+    [Fact]
+    public void Tasinmis_User_Library_Livein_ayarindan_bulunur()
+    {
+        void Cfg(string live, string path) { var d = Directory.CreateDirectory(Path.Combine(_d.Root, "app", "Ableton", live, "Preferences")); File.WriteAllText(Path.Combine(d.FullName, "Library.cfg"), $"""
+            <Ableton><ContentLibrary><UserLibrary><LibraryProject Id="0"><ProjectLocation /><ProjectName Value="User Library" /><ProjectPath Value="{path}" /></LibraryProject></UserLibrary></ContentLibrary></Ableton>
+            """); }
+        var moved = Path.Combine(_d.Root, "Ses & Müzik");
+        Directory.CreateDirectory(Path.Combine(moved, "User Library"));
+        Cfg("Live 12.4.17", moved.Replace('\\', '/').Replace("&", "&amp;"));
+        Cfg("Live 11.3.43", moved.Replace('\\', '/').Replace("&", "&amp;"));
+        Cfg("Live 10.1", "Z:/artık/yok");
+        Assert.Equal([Path.Combine(moved, "User Library")], LiveInstallation.UserLibraries(Path.Combine(_d.Root, "belge"), Path.Combine(_d.Root, "app")));
+        Assert.Empty(LiveInstallation.UserLibraries(Path.Combine(_d.Root, "belge"), Path.Combine(_d.Root, "yok")));
+    }
+
+    [Fact]
+    public void Live_icin_siradaki_tek_adim_soylenir()
+    {
+        var t = DateTime.UtcNow;
+        Assert.Equal(LiveStep.OpenOnce, LiveInstallation.NextStep(false, null, t));
+        Assert.Equal(LiveStep.Open, LiveInstallation.NextStep(true, t, null));
+        Assert.Equal(LiveStep.Restart, LiveInstallation.NextStep(true, t, t.AddMinutes(-5)));
+        Assert.Equal(LiveStep.Pick, LiveInstallation.NextStep(true, t, t.AddMinutes(5)));
     }
 }

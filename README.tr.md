@@ -33,12 +33,15 @@ Kurmadan kullanmak istersen [sürüm sayfasında](https://github.com/dnzhanozgn/
 
 Uygulama henüz dijital olarak imzalı değil, bu yüzden Windows SmartScreen uyarabilir. Dosyayı sürüm sayfasından indirdiysen ve açmak istiyorsan **Ek bilgi**, sonra **Yine de çalıştır** de. Dosyanın SHA-256 özeti sürüm sayfasında yazar. Kendin derlemek istersen: [Derleme](#derleme).
 
-Live bağlantısı için [AbletonMCP](https://github.com/wstierhout/ableton-live-mcp) kurulu olmalı:
+### Live'ı bağla
 
-- `%USERPROFILE%\ableton-mcp\venv\Scripts\mcp-server-ableton-live.exe` (2.0.1). Başka yerdeyse Ayarlar'dan seç.
-- Live'da `AbletonMCP` Control Surface (Remote Script 2.0.1, protokol 2).
+Live'ın ihtiyacı olan her şey Pilot'la gelir ve kendiliğinden yerine konur. Sana bir kerelik tek iş kalır: Live'da **Ctrl+,** ile ayarları aç, MIDI bölümünde boş bir **Control Surface** satırında **OvertonePilot**'u seç. Pilot'u ilk açtığında Live zaten açıksa önce Live'ı kapatıp yeniden aç.
 
-Live kapalıyken WAV açma, ölçüm ve A/B dinleme çalışır. Ölçüm için sunucu dosyası yine gerekir.
+Sonra Pilot'ta **Bağlantılar**'dan Claude anahtarını ekle. Sıradaki adımı o pencere hep yazar.
+
+Pilot, Live'la [AbletonMCP](https://github.com/wstierhout/ableton-live-mcp) 2.0.1 üzerinden konuşur; pakette vardır. AbletonMCP'yi ayrıca kurduysan (`%USERPROFILE%\ableton-mcp` ya da Ayarlar'da seçtiğin dosya) Pilot seninkini kullanır ve ona dokunmaz.
+
+Live kapalıyken ses dosyası açma, ölçüm ve A/B dinleme çalışır.
 
 ## Dil
 
@@ -62,7 +65,7 @@ Açılışta Pilot birkaç dilde selam verir. Tıklarsan veya bir tuşa basarsan
 - Çalışırken konuşur: ne anladığını, neye baktığını ve ne bulduğunu yazar. O an ne yaptığı sohbetin sonunda görünür.
 - "Aranje et", "düzenle", "uzat" gibi isteklerde yalnız projedeki kendi parçalarınla çalışır. Yeni kanal açan plan bu isteklerde uygulanamaz.
 - Pilot kendiliğinden beste yapmaz. Sen yeni bir parça istersen Suno bağlıyken sesi Suno'dan üretir, Suno yoksa ya da planın ses üretmeye yetmiyorsa parçayı kendisi MIDI olarak yazar. Hazır beat ve melodi üreteçleri hiçbir istekte kullanılamaz. Senin MIDI'lerini kopyalar ve düzeltir, kütüphanendeki hazır sesleri yerleştirebilir. Plan yeni kanal açacaksa kartta turuncu yazar.
-- Pilot, yalnız Arrangement'ta duran kliplerini de çoğaltıp taşıyabilir. Bunun için Pilot köprüsünü kur (aşağıda). Köprü yoksa yalnız Session'daki klipleri dizer.
+- Pilot, yalnız Arrangement'ta duran kliplerini de çoğaltıp taşıyabilir. Bunu Pilot köprüsü yapar (aşağıda). Köprü bağlı değilse yalnız Session'daki klipleri dizer.
 
 ### Mono, küçültülmüş görünüm
 
@@ -101,7 +104,7 @@ Pilot büyük işlerde bütün adımları sırasıyla ve hedefiyle gösterir. **
 
 ### Bağlantılar
 
-Pilot'un tam çalışması için Ableton Live, Claude, Gemini ve Pilot köprüsü bağlı olmalı. Suno isteğe bağlıdır ve uyarıya girmez. Eksik varsa açılış ekranı hangisi olduğunu yazar; yanındaki **Bağlan** ya da ☰ menüsündeki **Bağlantılar** hepsini tek pencerede kurdurur. Hepsi bağlanınca uyarı kalkar.
+Pilot'un tam çalışması için Ableton Live, Claude ve Gemini bağlı olmalı. Suno isteğe bağlıdır ve uyarıya girmez. Eksik varsa açılış ekranı hangisi olduğunu yazar; yanındaki **Bağlan** ya da ☰ menüsündeki **Bağlantılar** hepsini tek pencerede kurdurur. Hepsi bağlanınca uyarı kalkar.
 
 ### Suno
 
@@ -184,11 +187,9 @@ Claude ses dinleyemez. Pilot sesi Google'ın Gemini modeline dinletir, duyduklar
 
 AbletonMCP'nin sunmadığı işler için Live'ın içinde çalışan küçük bir eklenti. Arrangement klibini warp, transpoze ve notalarıyla kopyalar, taşır, susturur; warp noktalarını ve Arrangement'taki MIDI notalarını düzenler; locator'ı siler, Live 12'de adını da yazar. AbletonMCP kurulumuna dokunmaz.
 
-1. Pilot'ta **Bağlantılar > Pilot köprüsü > Kur** de. Dosyalar `Belgeler\Ableton\User Library\Remote Scripts\OvertonePilot` klasörüne kopyalanır.
-2. Live'ı yeniden başlat. **MIDI ayarlarında** boş bir Control Surface satırında **OvertonePilot**'u seç. AbletonMCP kendi satırında kalsın.
-3. Bağlantılar penceresi "Bağlı" der.
+Pilot açılınca dosyaları Live'ın User Library'sinde `Remote Scripts\OvertonePilot` klasörüne kendisi koyar ve yeni sürümde yeniler. User Library'yi taşıdıysan yerini Live'ın ayarından okur. Aynı satır AbletonMCP'yi de çalıştırır; AbletonMCP kendi satırında zaten çalışıyorsa ikincisi açılmaz.
 
-Köprü yalnız bu bilgisayardan bağlanan ve anahtarı bilen programa yanıt verir; port ve anahtar her Live açılışında değişir. Kaldırmak için Live'da satırı "None" yap ve klasörü sil.
+Köprü yalnız bu bilgisayardan bağlanan ve anahtarı bilen programa yanıt verir; port ve anahtar her Live açılışında değişir. Pilot'u Windows'tan kaldırınca bu dosyalar da silinir. ZIP kullandıysan Live'da satırı "None" yap ve klasörü sil.
 
 ## Live sürümüne bağlı sınırlar
 
@@ -212,7 +213,7 @@ Köprü yalnız bu bilgisayardan bağlanan ve anahtarı bilen programa yanıt ve
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-Betik testleri çalıştırır ve paketi `publish\win-x64` klasörüne üretir. `-SkipTests` yalnız paketler, `-Zip` paylaşılacak ZIP dosyasını, `-Setup` kurulum dosyasını da üretir. `installer\test.ps1` kurulumu gerçekten kurup güncelleyerek ve kaldırarak dener. `v0.2.26` gibi bir etiket gönderilince GitHub aynı betikle paketi derleyip Releases sayfasına koyar. `-Live`, açık Live setini salt okunur sınayan testi de ekler.
+Betik testleri çalıştırır ve paketi `publish\win-x64` klasörüne üretir. `-SkipTests` yalnız paketler, `-Zip` paylaşılacak ZIP dosyasını, `-Setup` kurulum dosyasını da üretir. `installer\test.ps1` kurulumu gerçekten kurup güncelleyerek ve kaldırarak dener. `v0.2.27` gibi bir etiket gönderilince GitHub aynı betikle paketi derleyip Releases sayfasına koyar. `-Live`, açık Live setini salt okunur sınayan testi de ekler.
 
 Yeni sürümden önce gerçek Live'da yazma denemesi: Live'da yeni, boş bir set aç (istersen `Pilot Deneme` adıyla kaydet), sonra `.\build.ps1 -LiveYazma` çalıştır. Deneme kanal, cihaz, klip, aranjman ve mastering zinciri kurup hepsini geri alır. Her yazmadan önce açık set yeniden okunur; başka bir kayıtlı proje, içi dolu bir set ya da deneme sürerken açılan yeni bir set ise hiçbir şey yazılmaz. Çalma, kayıt ve kaydetme kapalıdır.
 
@@ -242,7 +243,7 @@ Pilot basit bir istekle başladı: hazır beat basan bir robot değil, odada ger
 
 Bugüne kadar içine girenler:
 
-- **394 otomatik test** ve köprü için 14 test daha: yinelenen kanal adları, kilitli hedefler, yarım kalan planlar, zaman aşımı, seçici geri alma.
+- **398 otomatik test** ve köprü için 19 test daha: yinelenen kanal adları, kilitli hedefler, yarım kalan planlar, zaman aşımı, seçici geri alma.
 - Uygulama, köprü ve testlerle birlikte **yaklaşık 19 bin satır** kod.
 - Kick ve bastan faza, groove'dan mastering'e **39 uzmanlık kılavuzu**.
 - **11 arayüz dili.**

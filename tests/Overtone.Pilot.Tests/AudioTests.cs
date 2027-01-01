@@ -313,6 +313,31 @@ public sealed class LocalWavTests(ServerFixture f) : IClassFixture<ServerFixture
         Assert.All(c.Bands, b => Assert.Null(b.Matched));
     }
 
+    /// <summary>Pilot'la gelen sunucu yalnız WAV okur. Öbür biçimler çevrilince sonuç, dosyayı doğrudan okuyan sunucununkiyle aynı olmalı.</summary>
+    [ServerFact]
+    public async Task WAV_disindaki_dosya_cevrilince_olcum_ayni_kalir()
+    {
+        var wave = _d.File("kaynak.wav");
+        using (var w = new WaveFileWriter(wave, new WaveFormat(44100, 16, 2)))
+            for (var i = 0; i < 44100 * 6; i++) for (var c = 0; c < 2; c++) w.WriteSample((i < 44100 * 3 ? 0.2f : 0.6f) * (float)Math.Sin(2 * Math.PI * (330 + 200 * c) * i / 44100));
+        var aiff = _d.File("ses.aiff");
+        using (var r = new WaveFileReader(wave)) AiffFileWriter.CreateAiffFile(aiff, r);
+        var converted = new McpAudioAnalysis(() => f.Connection.Gateway, () => true);
+        var temp = Directory.GetFiles(Path.GetTempPath(), "overtone-*.wav").Length;
+        foreach (var (start, seconds) in new[] { (0d, 30d), (2.5, 2) })
+        {
+            var (x, y) = (await _a.AnalyzeAsync(aiff, start, seconds, default), await converted.AnalyzeAsync(aiff, start, seconds, default));
+            Assert.Equal((x.StartSeconds, x.AnalyzedSeconds, x.FileSeconds, x.Partial, x.SampleRate, x.Channels), (y.StartSeconds, y.AnalyzedSeconds, y.FileSeconds, y.Partial, y.SampleRate, y.Channels));
+            Assert.Equal(x.Lufs!.Value, y.Lufs!.Value, 3);
+            Assert.Equal(x.TruePeak!.Value, y.TruePeak!.Value, 3);
+        }
+        var cmp = await converted.CompareAsync(aiff, wave, 2.5, 0, 2, default);
+        Assert.Equal((2.5, 0, 6), (cmp.A.StartSeconds, cmp.B.StartSeconds, Math.Round(cmp.A.FileSeconds!.Value, 2)));
+        Assert.Equal(temp, Directory.GetFiles(Path.GetTempPath(), "overtone-*.wav").Length);
+        Assert.True(AudioFiles.IsPlainWave(wave));
+        Assert.False(AudioFiles.IsPlainWave(aiff));
+    }
+
     [ServerFact]
     public async Task Mono_dosya_olculur()
     {

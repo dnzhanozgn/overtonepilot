@@ -9,6 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fake_live import make  # noqa: E402
+from tenant import Tenant, port_free  # noqa: E402
 
 
 class BridgeTests(unittest.TestCase):
@@ -184,6 +185,77 @@ class BridgeTests(unittest.TestCase):
             self.assertEqual("1.0.0", json.loads(send(ask(info["token"])))["data"]["version"])
             b.stop()
             self.assertFalse(os.path.exists(f))
+
+
+class Surface(object):
+    def __init__(self, running=True):
+        self.running, self.gone, self.drawn = running, 0, 0
+
+    def update_display(self):
+        self.drawn += 1
+
+    def disconnect(self):
+        self.gone += 1
+
+
+class TenantTests(unittest.TestCase):
+    def setUp(self):
+        self.now, self.free, self.made, self.log = 0.0, True, [], []
+        self.next = Surface
+
+    def tenant(self):
+        def make_one():
+            self.made.append(self.next())
+            return self.made[-1]
+        return Tenant(make_one, lambda: self.free, self.log.append, lambda: self.now)
+
+    def at(self, t, now):
+        self.now = now
+        t.tick()
+        return len(self.made)
+
+    def test_waits_then_starts_once(self):
+        t = self.tenant()
+        self.assertEqual([0, 0, 1, 1], [self.at(t, x) for x in (0, 1.4, 1.6, 60)])
+        t.update()
+        t.stop()
+        self.assertEqual((1, 1), (self.made[0].drawn, self.made[0].gone))
+        self.assertEqual(1, self.at(t, 120))
+
+    def test_own_abletonmcp_row_is_left_alone(self):
+        t = self.tenant()
+        self.free = False
+        self.assertEqual([0, 0], [self.at(t, x) for x in (2, 30)])
+        t.update()
+        self.free = True
+        self.assertEqual(1, self.at(t, 40))
+
+    def test_lost_race_is_cleaned_up_and_retried(self):
+        t = self.tenant()
+        self.next = lambda: Surface(False)
+        self.assertEqual(1, self.at(t, 2))
+        self.assertEqual((None, 1), (t.surface, self.made[0].gone))
+        self.next = Surface
+        self.assertEqual([1, 2], [self.at(t, x) for x in (3, 8)])
+
+    def test_failure_does_not_repeat(self):
+        t = self.tenant()
+
+        def broken():
+            raise RuntimeError("x")
+        self.next = broken
+        self.at(t, 2)
+        self.at(t, 60)
+        self.assertEqual(1, len(self.log))
+
+    def test_port_check(self):
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        s.listen(1)
+        port = s.getsockname()[1]
+        self.assertFalse(port_free("127.0.0.1", port))
+        s.close()
+        self.assertTrue(port_free("127.0.0.1", port))
 
 
 if __name__ == "__main__":

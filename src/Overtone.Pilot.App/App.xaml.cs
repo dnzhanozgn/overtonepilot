@@ -42,6 +42,18 @@ public partial class App : Application, IDialogs
     private Mutex? _instance;
     private MainViewModel? _main;
 
+    private static void PrepareLive(AppPaths paths, PilotLog log)
+    {
+        try
+        {
+            if (BridgeFiles.Installed() == true || LiveInstallation.UserLibraries().Count == 0) return;
+            // Kaldırma programı Live'a konan parçaları bu listeden bulur.
+            File.WriteAllLines(paths.LiveFolders, BridgeFiles.Install());
+            log.Write("live: parçalar kuruldu");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log.Write("live: " + e.Message); }
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -57,6 +69,9 @@ public partial class App : Application, IDialogs
         var settings = PilotSettings.Load(paths.Settings);
         L.Use(settings.UiLanguage);
         var connection = new LiveConnection(async (p, ct) => new BridgedHost(await McpProcessHost.StartAsync(p, log, ct).ConfigureAwait(false), new PilotBridge(PilotBridge.DefaultStateFile)), () => LiveInstallation.FindServer(settings.ServerPath), log);
+        // Live'ın parçaları kullanıcıya iş bırakmadan yerine konur. Deneme verisiyle açılınca gerçek klasöre dokunulmaz.
+        Action? prepareLive = Environment.GetEnvironmentVariable("OVERTONE_PILOT_DATA") is null ? () => PrepareLive(paths, log) : null;
+        if (prepareLive is not null) _ = Task.Run(prepareLive);
         // En uzun bekleyiş sunucunun açılışıdır; pencere hazırlanırken başlar.
         _ = Task.Run(async () => { try { await connection.EnsureServerAsync(CancellationToken.None); } catch (OperationCanceledException) { } });
         var library = new Library(paths.Library, true);
@@ -66,10 +81,10 @@ public partial class App : Application, IDialogs
         var suno = new SunoAccount(new WindowsCredentialStore(WindowsCredentialStore.Suno), log: log, toolsFile: paths.SunoTools);
         // Live bu dosyalara bağlanır; uygulama kaldırılsa da silinmeyen, kullanıcının bildiği bir klasörde durur.
         var sounds = new SunoSounds(suno, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Overtone Pilot", "Suno"), log: log);
-        var services = new PilotServices(settings, paths, log, connection, new LockBook(), new StopGate(), journal, new McpAudioAnalysis(() => connection.Gateway),
+        var services = new PilotServices(settings, paths, log, connection, new LockBook(), new StopGate(), journal, new McpAudioAnalysis(() => connection.Gateway, () => LiveInstallation.IsBundled(LiveInstallation.FindServer(settings.ServerPath))),
             new AbPlayer(), library, new ClaudeProvider(keys, () => settings, log: log), keys, new GeminiListener(ears, () => settings, log: log), ears, new Win32ScreenHost(),
             suno, sounds, this,
-            a => { if (Dispatcher.CheckAccess()) a(); else Dispatcher.BeginInvoke(a, DispatcherPriority.Normal); }) { LoadInBackground = true };
+            a => { if (Dispatcher.CheckAccess()) a(); else Dispatcher.BeginInvoke(a, DispatcherPriority.Normal); }) { LoadInBackground = true, PrepareLive = prepareLive };
         _main = new MainViewModel(services);
         MainWindow = new MainWindow(_main, settings);
         MainWindow.ContentRendered += (_, _) => log.Write($"startup: pencere {(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMilliseconds:0} ms");

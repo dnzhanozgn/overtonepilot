@@ -178,8 +178,46 @@ internal static class AudioFiles
             if (w.WaveFormat.Encoding is WaveFormatEncoding.Pcm or WaveFormatEncoding.IeeeFloat) return w;
             w.Dispose();
         }
+        // Windows AIFF çözmez.
+        if (Path.GetExtension(path).ToLowerInvariant() is ".aif" or ".aiff")
+            try { return new AiffFileReader(path); }
+            catch (Exception e) when (e is FormatException or ArgumentException or NotSupportedException or IndexOutOfRangeException or OverflowException) { throw new InvalidDataException(L.F("ab.cannotOpen", Path.GetFileName(path)), e); }
         try { return new MediaFoundationReader(path, new MediaFoundationReader.MediaFoundationReaderSettings { RequestFloatOutput = true }); }
         catch (System.Runtime.InteropServices.COMException e) { throw new InvalidDataException(L.F("ab.cannotOpen", Path.GetFileName(path)), e); }
+    }
+
+    /// <summary>Pilot'la gelen sunucunun doğrudan okuduğu WAV biçimleri.</summary>
+    public static bool IsPlainWave(string path)
+    {
+        if (!Path.GetExtension(path).Equals(".wav", StringComparison.OrdinalIgnoreCase)) return false;
+        try { using var w = new SharedWave(path); return (w.WaveFormat.Encoding, w.WaveFormat.BitsPerSample) is (WaveFormatEncoding.Pcm or WaveFormatEncoding.Extensible, 16 or 24 or 32) or (WaveFormatEncoding.IeeeFloat, 32 or 64); }
+        // Bozuk dosyanın ne olduğunu sunucu söyler.
+        catch (Exception e) when (e is IOException or FormatException or InvalidDataException or UnauthorizedAccessException) { return true; }
+    }
+
+    /// <summary>Dosyanın bir bölümünü geçici bir 32 bit WAV'a çözer. Dosyayı çağıran siler.</summary>
+    public static string ExtractWave(string path, double start, double seconds, CancellationToken ct)
+    {
+        using var r = Open(path);
+        r.CurrentTime = TimeSpan.FromSeconds(Math.Min(start, r.TotalTime.TotalSeconds));
+        var from = r.ToSampleProvider();
+        var f = from.WaveFormat;
+        var copy = Path.Combine(Path.GetTempPath(), $"overtone-{Guid.NewGuid():N}.wav");
+        try
+        {
+            using var w = new WaveFileWriter(copy, WaveFormat.CreateIeeeFloatWaveFormat(f.SampleRate, f.Channels));
+            var buffer = new float[f.SampleRate * f.Channels];
+            for (var left = (long)(seconds * f.SampleRate) * f.Channels; left > 0;)
+            {
+                ct.ThrowIfCancellationRequested();
+                var n = from.Read(buffer, 0, (int)Math.Min(buffer.Length, left));
+                if (n == 0) break;
+                w.WriteSamples(buffer, 0, n);
+                left -= n;
+            }
+            return copy;
+        }
+        catch { File.Delete(copy); throw; }
     }
 
     /// <summary>Dosya süresi. Okunamıyorsa null.</summary>

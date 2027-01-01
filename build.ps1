@@ -40,6 +40,14 @@ Copy-Item README.md, README.tr.md, LICENSE, THIRD-PARTY-NOTICES.txt, samples -De
 $sdk = Split-Path (Get-Command $dotnet).Source
 $licenses = New-Item -ItemType Directory -Force (Join-Path $out 'licenses')
 foreach ($f in 'LICENSE.txt', 'ThirdPartyNotices.txt') { Copy-Item (Join-Path $sdk $f) (Join-Path $licenses "dotnet-$f") }
+# Live sunucusu. Girdileri değişmedikçe yeniden kurulmaz.
+$server = Join-Path $PSScriptRoot 'artifacts\live'
+$stamp = ((Get-ChildItem live -File | Sort-Object Name | ForEach-Object { (Get-FileHash $_.FullName).Hash }) -join '')
+if (-not (Test-Path "$server.txt") -or -not (Test-Path $server) -or [IO.File]::ReadAllText("$server.txt") -ne $stamp) {
+    & (Join-Path $PSScriptRoot 'live\build.ps1') -Out $server
+    [IO.File]::WriteAllText("$server.txt", $stamp)
+}
+Copy-Item $server (Join-Path $out 'live') -Recurse
 $exe = Join-Path $out 'OvertonePilot.exe'
 # Açılış kaydı: EXE, görünmeyen ayrı bir masaüstünde boş veriyle bir kez açılıp kapanır; yeni sürümün ilk açılışı da hızlı olur.
 if (Get-Process OvertonePilot -ErrorAction SilentlyContinue) { Write-Host 'Pilot acik, acilis kaydi atlandi; ilk acilista kendisi olusur.' }
