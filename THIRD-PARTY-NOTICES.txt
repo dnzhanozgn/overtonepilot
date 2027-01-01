@@ -18,7 +18,12 @@ Public domain
 Microsoft .NET runtime and WPF
   See licenses/dotnet-LICENSE.txt and licenses/dotnet-ThirdPartyNotices.txt in the package.
 
-AbletonMCP is not included. It is installed separately.
+Live server (the "live" folder)
+  AbletonMCP 2.0.1, MIT License              (c) 2025 Siddharth Ahuja, (c) 2026 wstierhout
+  Python 3.12.10, PSF License                (c) Python Software Foundation, see live/LICENSE.txt
+  The Python packages it uses keep their own license files in live/site-packages/*.dist-info.
+  AbletonMCP's Live script is also embedded, unmodified, and copied next to Pilot's own script.
+  PyAV and FFmpeg are not included. live/site-packages/av.py is Pilot's own small WAV reader.
 
 
 ==== MIT License ====

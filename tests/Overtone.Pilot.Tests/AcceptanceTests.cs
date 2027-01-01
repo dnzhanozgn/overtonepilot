@@ -1237,6 +1237,13 @@ public sealed class AcceptanceTests : IDisposable
             static IEnumerable<DependencyObject> Everything(DependencyObject o) => Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(o)).SelectMany(i => Everything(VisualTreeHelper.GetChild(o, i))).Prepend(o);
         }
         await Shot("bellek-acilis", 1100);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            // Live bağlı değilken sıradaki adım iki yerde de sığmalı.
+            var off = new MainViewModel(_vm.Services with { Connection = new LiveConnection((_, _) => throw new IOException(), () => null, new PilotLog(null)) });
+            await off.LookForLiveAsync();
+            await Shot("bag-kapali", 600, open: () => new ConnectionsWindow(new ConnectionsViewModel(off)));
+        }
         await Shot("bellek-acilis-dar", 520);
         // Uzun ve boşluksuz yazan diller dar pencerede denetlenir. Dil süreç genelinde olduğu için yalnız çekim alınırken değişir.
         if (!string.IsNullOrEmpty(dir)) try

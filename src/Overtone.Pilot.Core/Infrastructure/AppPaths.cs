@@ -9,6 +9,7 @@ public sealed class AppPaths
     }
 
     public string Root { get; }
+    public string LiveFolders => Path.Combine(Root, "live-folders.txt");
     public string Settings => Path.Combine(Root, "settings.json");
     public string Actions => Path.Combine(Root, "actions.jsonl");
     public string Journal => Path.Combine(Root, "journal.jsonl");

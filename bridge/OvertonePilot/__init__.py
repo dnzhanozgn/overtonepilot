@@ -1,8 +1,9 @@
 """Overtone Pilot köprüsü: Live'ın API'sinde olup AbletonMCP'nin sunmadığı Arrangement ve warp işlemleri.
 
-AbletonMCP'nin yanında, ayrı bir Control Surface olarak çalışır. Yalnız bu bilgisayardan ve anahtarla erişilir.
+Yalnız bu bilgisayardan ve anahtarla erişilir. AbletonMCP kendi satırında çalışmıyorsa onu da başlatır.
 """
 from .core import Bridge
+from .tenant import Tenant, port_free
 
 
 def create_instance(c_instance):
@@ -16,6 +17,16 @@ def create_instance(c_instance):
             version = "%d.%d.%d" % (app.get_major_version(), app.get_minor_version(), app.get_bugfix_version())
             self._bridge = Bridge(self.song, Live, version, self.log_message)
             self._timer = None
+
+            def start_mcp():
+                from . import ableton_mcp
+                return ableton_mcp.create_instance(c)
+
+            def mcp_free():
+                from . import ableton_mcp
+                return port_free(ableton_mcp.HOST, ableton_mcp.DEFAULT_PORT)
+
+            self._tenant = Tenant(start_mcp, mcp_free, self.log_message)
             try:
                 self._bridge.start()
                 self.show_message("Overtone Pilot: hazır")
@@ -23,16 +34,20 @@ def create_instance(c_instance):
                 self.log_message("Overtone Pilot: " + str(e))
                 self.show_message("Overtone Pilot: başlatılamadı")
             try:
-                self._timer = Live.Base.Timer(callback=self._bridge.tick, interval=20, repeat=True)
+                self._timer = Live.Base.Timer(callback=self._tick, interval=20, repeat=True)
                 self._timer.start()
             except Exception:
                 self._timer = None  # update_display 100 ms'de bir aynı işi görür
 
+        def _tick(self):
+            self._bridge.tick()
+            self._tenant.tick()
+
         def update_display(self):
             super(OvertonePilot, self).update_display()
-            bridge = getattr(self, "_bridge", None)
-            if bridge is not None:
-                bridge.tick()
+            if getattr(self, "_tenant", None) is not None:
+                self._tick()
+                self._tenant.update()
 
         def disconnect(self):
             if self._timer is not None:
@@ -40,6 +55,7 @@ def create_instance(c_instance):
                     self._timer.stop()
                 except Exception:
                     pass
+            self._tenant.stop()
             self._bridge.stop()
             super(OvertonePilot, self).disconnect()
 

@@ -236,6 +236,12 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             catch (OperationCanceledException) when (_life.IsCancellationRequested) { return; }
             // Beklenmedik tek bir yanıt, uygulama açık kaldıkça sürmesi gereken yoklamayı bitirmesin.
             catch (Exception e) { _s.Log.Write($"poll: {e.GetType().Name} {e.Message}"); }
+            if (!LiveOk)
+            {
+                if (!first && _s.PrepareLive is { } prepare) await Task.Run(prepare);
+                await LookForLiveAsync();
+            }
+            else if (!_s.Settings.LiveLinkedOnce) { _s.Settings.LiveLinkedOnce = true; SaveSettings(); }
             if (first) { first = false; _liveAsked = true; SyncLinks(); _polled?.TrySetResult(); Prepare(); }
             try { await Task.Delay(_s.Connection.Status.Live == LiveState.Connected ? 3000 : 6000, _life.Token); }
             catch (OperationCanceledException) { return; }
@@ -251,6 +257,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             _s.Settings.ServerPath = path;
             SaveSettings();
         }
+        if (_s.PrepareLive is { } prepare) await Task.Run(prepare);
+        await LookForLiveAsync();
         await RunAsync(L.T("ui.connecting"), async ct =>
         {
             if (!await _s.Connection.RefreshAsync(ct)) Say(TextKind.Error, _s.Connection.Status is { Server: ServerState.Ready } x ? x.LiveDetail : _s.Connection.Status.ServerDetail);

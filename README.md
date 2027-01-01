@@ -44,7 +44,6 @@ The interface comes in 11 languages, and Pilot replies in the language you write
 |---|---|
 | **Windows x64** | Windows 10 or 11 |
 | **Ableton Live Suite** | 11 or 12. Some features need 12 |
-| **[AbletonMCP](https://github.com/wstierhout/ableton-live-mcp) 2.0.1** | Server and Control Surface. This is how Pilot talks to Live |
 | **Claude API key** | Your own key. Needed for chat and plans |
 | **Gemini API key** | Optional. Lets Pilot hear your music |
 | **Suno Pro or Premier** | Optional. Generates new sounds |
@@ -61,7 +60,13 @@ Prefer a portable copy? Every [release](https://github.com/dnzhanozgn/overtonepi
 
 The app is not code-signed yet, so Windows SmartScreen may warn you. If you downloaded it from the release page and want to run it, choose **More info**, then **Run anyway**. The release page lists the file's SHA-256.
 
-Then open **Connections** in Pilot, add your keys and install the Pilot bridge. The bridge is a small Live extension for copying, moving and warping clips in the Arrangement.
+### Connect Live
+
+Pilot brings everything Live needs and puts it in place by itself. You do one thing, once: in Live, open the settings with **Ctrl+,** and, under MIDI, select **OvertonePilot** in an empty **Control Surface** row. If Live was already open when you first started Pilot, close and reopen it first.
+
+Then add your Claude key under **Connections** in Pilot. That window always tells you the next step.
+
+Live talks to Pilot through [AbletonMCP](https://github.com/wstierhout/ableton-live-mcp) 2.0.1, which is included. Already running AbletonMCP yourself? Pilot leaves your copy alone and uses it.
 
 Without Live running, you can still open, measure and compare WAV files.
 
@@ -84,7 +89,7 @@ Pilot started from a simple wish: an assistant that feels like a real engineer i
 
 What went into it so far:
 
-- **394 automated tests**, plus 14 for the Live bridge, covering renamed tracks, locked targets, partial failures, timeouts and selective undo.
+- **398 automated tests**, plus 14 for the Live bridge, covering renamed tracks, locked targets, partial failures, timeouts and selective undo.
 - **About 19,000 lines** of app, bridge and test code.
 - **39 engineering guides**, from kick and bass to phase, groove and mastering.
 - **11 interface languages.**

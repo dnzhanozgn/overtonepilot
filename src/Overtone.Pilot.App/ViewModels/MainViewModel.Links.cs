@@ -17,8 +17,8 @@ public sealed partial class MainViewModel
         PilotLink.Claude => _s.Model.HasKey,
         PilotLink.Gemini => _s.Listener.HasKey,
         PilotLink.Suno => _s.Suno.IsConnected,
-        // Live kapalıyken köprünün çalıştığı bilinemez; dosyaları yerindeyse eksik sayılmaz.
-        _ => LiveOk ? _s.Connection.Features.IsEnabled(Feature.Bridge) : BridgeFiles.Installed() == true,
+        // Parçaları Pilot kendisi koyar. Koyamadıysa satır görünür ve Kur düğmesi nedenini söyler.
+        _ => LiveOk ? _s.Connection.Features.IsEnabled(Feature.Bridge) : LiveInstallation.UserLibraries().Count == 0 || BridgeFiles.Installed() == true,
     };
 
     public static string NameOf(PilotLink link) => link switch { PilotLink.Live => "Ableton Live", PilotLink.Bridge => L.T("bridge.title"), _ => link.ToString() };
@@ -38,14 +38,33 @@ public sealed partial class MainViewModel
     public string MissingLinks { get; private set; } = "";
     public bool HasMissingLinks => MissingLinks.Length > 0;
 
+    private LiveStep? _liveStep;
+
+    internal async Task LookForLiveAsync()
+    {
+        _liveStep = await Task.Run(() => LiveInstallation.NextStep(LiveInstallation.UserLibraries().Count > 0, BridgeFiles.Written(), LiveInstallation.LiveStarted()));
+        SyncLinks();
+    }
+
+    /// <summary>Live'ı bağlamak için yapılacak tek iş. Bir kez bağlandıysa Live'ı açmak yeter.</summary>
+    public string LiveStepText => LiveOk || _liveStep is not { } step ? "" : L.T(step switch
+    {
+        LiveStep.OpenOnce => "live.openOnce",
+        LiveStep.Open => _s.Settings.LiveLinkedOnce ? "live.open" : "live.openPick",
+        LiveStep.Restart => _s.Settings.LiveLinkedOnce ? "live.restart" : "live.restartPick",
+        _ => "live.pick",
+    });
+
     private void SyncLinks()
     {
         var missing = Unlinked.Select(NameOf).ToList();
         var text = missing.Count == 0 ? "" : L.F("links.missing", string.Join(", ", missing));
+        if (text.Length > 0 && _liveAsked && LiveStepText is { Length: > 0 } next) text += "\n" + next;
         if (text == MissingLinks) return;
         MissingLinks = text;
         OnPropertyChanged(nameof(MissingLinks));
         OnPropertyChanged(nameof(HasMissingLinks));
+        OnPropertyChanged(nameof(LiveStepText));
     }
 
     [RelayCommand]

@@ -15,7 +15,8 @@ public interface IAudioAnalysis
 }
 
 /// <summary>Ölçümler MCP sunucusunda yerel olarak yapılır; Live'ın açık olması gerekmez.</summary>
-public sealed class McpAudioAnalysis(Func<LiveGateway?> gateway) : IAudioAnalysis
+/// <param name="wavOnly">Pilot'la gelen sunucu yalnız WAV okur; öbür biçimlerin ölçülecek bölümü önce WAV'a çevrilir.</param>
+public sealed class McpAudioAnalysis(Func<LiveGateway?> gateway, Func<bool>? wavOnly = null) : IAudioAnalysis
 {
     public const double DefaultSeconds = 30, MaxSeconds = 120, MaxStart = 3600;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(150);
@@ -25,14 +26,30 @@ public sealed class McpAudioAnalysis(Func<LiveGateway?> gateway) : IAudioAnalysi
     public async Task<AudioReport> AnalyzeAsync(string path, double startSeconds, double seconds, CancellationToken ct)
     {
         Check(seconds);
-        return WithLength(AudioReport.Parse(await Gateway.CallAsync("analyze_audio_file", new() { ["path"] = path, ["start_seconds"] = startSeconds, ["max_seconds"] = seconds }, Timeout, ct).ConfigureAwait(false)), path);
+        using var w = await WindowAsync(path, startSeconds, seconds, ct).ConfigureAwait(false);
+        return w.Place(AudioReport.Parse(await Gateway.CallAsync("analyze_audio_file", new() { ["path"] = w.Path, ["start_seconds"] = w.Start, ["max_seconds"] = seconds }, Timeout, ct).ConfigureAwait(false)));
     }
 
     public async Task<AudioComparison> CompareAsync(string a, string b, double startA, double startB, double seconds, CancellationToken ct)
     {
         Check(seconds);
-        var c = AudioComparison.Parse(await Gateway.CallAsync("compare_audio_files", new() { ["path_a"] = a, ["path_b"] = b, ["start_seconds_a"] = startA, ["start_seconds_b"] = startB, ["max_seconds"] = seconds }, Timeout, ct).ConfigureAwait(false));
-        return c with { A = WithLength(c.A, a), B = WithLength(c.B, b) };
+        using var x = await WindowAsync(a, startA, seconds, ct).ConfigureAwait(false);
+        using var y = await WindowAsync(b, startB, seconds, ct).ConfigureAwait(false);
+        var c = AudioComparison.Parse(await Gateway.CallAsync("compare_audio_files", new() { ["path_a"] = x.Path, ["path_b"] = y.Path, ["start_seconds_a"] = x.Start, ["start_seconds_b"] = y.Start, ["max_seconds"] = seconds }, Timeout, ct).ConfigureAwait(false));
+        return c with { A = x.Place(c.A), B = y.Place(c.B) };
+    }
+
+    private Task<Window> WindowAsync(string path, double start, double seconds, CancellationToken ct) =>
+        wavOnly?.Invoke() == true && !AudioFiles.IsPlainWave(path) ? Task.Run(() => new Window(path, AudioFiles.ExtractWave(path, start, seconds, ct), start), ct) : Task.FromResult(new Window(path, null, start));
+
+    /// <summary>Ölçülecek bölüm: dosyanın kendisi ya da yalnız o bölümün geçici WAV kopyası.</summary>
+    private sealed class Window(string source, string? copy, double start) : IDisposable
+    {
+        public string Path => copy ?? source;
+        public double Start => copy is null ? start : 0;
+        // Geçici kopyanın süresi ve başlangıcı değil, asıl dosyanınkiler bildirilir.
+        public AudioReport Place(AudioReport r) => WithLength(copy is null ? r : r with { StartSeconds = start, FileSeconds = null }, source);
+        public void Dispose() { if (copy is not null) try { File.Delete(copy); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
     }
 
     /// <summary>Sunucu tam sayı PCM dışındaki dosyalarda (32-bit float WAV gibi) süreyi bildirmez; o zaman dosyadan okunur.</summary>

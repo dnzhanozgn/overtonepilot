@@ -128,6 +128,34 @@ namespace Overtone.Pilot.Setup
             using (var k = Registry.CurrentUser.OpenSubKey(Key))
                 if (k == null || !string.Equals(k.GetValue("InstallLocation") as string, dir, StringComparison.OrdinalIgnoreCase)) return;
             Registry.CurrentUser.DeleteSubKeyTree(Key, false);
+            RemoveFromLive();
+        }
+
+        /// <summary>Pilot'un Live'a koyduğu parçaları siler. Klasörleri Pilot kaydetmiştir; kullanıcının eklediği dosya ve ayrı kurduğu AbletonMCP kalır.</summary>
+        private static void RemoveFromLive()
+        {
+            var data = Environment.GetEnvironmentVariable("OVERTONE_PILOT_DATA");
+            if (string.IsNullOrEmpty(data)) data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BeyondIQ Labs", "Overtone Pilot");
+            var list = Path.Combine(data, "live-folders.txt");
+            try
+            {
+                if (!File.Exists(list)) return;
+                foreach (var d in File.ReadAllLines(list).Where(l => l.EndsWith("\\Remote Scripts\\OvertonePilot", StringComparison.OrdinalIgnoreCase) && Directory.Exists(l)))
+                {
+                    foreach (var n in new[] { "__init__", "core", "tenant", "ableton_mcp" })
+                    {
+                        File.Delete(Path.Combine(d, n + ".py"));
+                        var cache = Path.Combine(d, "__pycache__");
+                        if (Directory.Exists(cache)) foreach (var f in Directory.GetFiles(cache, n + ".*.pyc")) File.Delete(f);
+                    }
+                    File.Delete(Path.Combine(d, "LICENSE-AbletonMCP.txt"));
+                    foreach (var e in new[] { Path.Combine(d, "__pycache__"), d }) if (Directory.Exists(e) && !Directory.EnumerateFileSystemEntries(e).Any()) Directory.Delete(e);
+                }
+                File.Delete(list);
+            }
+            // Program kaldırıldı; Live'da kalan küçük dosya bunu başarısız saydırmaz.
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         private static Stream Resource(string name) { return Assembly.GetExecutingAssembly().GetManifestResourceStream(name); }

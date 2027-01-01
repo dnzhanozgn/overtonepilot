@@ -14,6 +14,8 @@ public sealed class PilotSettings
     /// <summary>Kullanıcı bir kez "her zaman" dedi: Pilot'un dinlemesi için ses kopyası her seferinde sorulmadan Google'a gider.</summary>
     public bool AskBeforeListening { get; set; }
     public string? ServerPath { get; set; }
+    /// <summary>Live bir kez bağlandı; Control Surface seçimi yapılmış demektir.</summary>
+    public bool LiveLinkedOnce { get; set; }
     public bool Topmost { get; set; }
     /// <summary>Açıkken her ileti, gidecek özet onaylandıktan sonra yollanır. Kapalıyken özet yine sohbette durur; ekran karesi her durumda sorulur.</summary>
     public bool AskBeforeSending { get; set; }

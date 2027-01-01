@@ -46,4 +46,6 @@ public sealed record PilotServices(
 {
     /// <summary>Kitaplık ve günlükler pencere görünürken arkada okunur.</summary>
     public bool LoadInBackground { get; init; }
+    /// <summary>Pilot'un Live parçalarını yerine koyar. Denemelerde boştur; kullanıcının klasörüne yazılmaz.</summary>
+    public Action? PrepareLive { get; init; }
 }

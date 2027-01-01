@@ -35,6 +35,8 @@ public sealed class McpServerProcess : IAsyncDisposable
                 WorkingDirectory = Path.GetDirectoryName(executable)!,
             },
         };
+        // Pilot'la gelen sunucu taşınabilir bir Python'dur; kendi klasörüne dosya yazmaz.
+        if (Live.LiveInstallation.IsBundled(executable)) foreach (var a in new[] { "-B", "-X", "utf8", "-c", "from ableton_live_mcp.server import main; main()" }) p.StartInfo.ArgumentList.Add(a);
         p.StartInfo.Environment["ABLETON_LOG_LEVEL"] = "WARNING";
         p.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) log.Write("mcp: " + e.Data); };
         p.Start();
