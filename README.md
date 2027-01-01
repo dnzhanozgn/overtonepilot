@@ -6,7 +6,7 @@
 </p>
 
 <p align="center"><b>The sound engineer sitting next to you in Ableton Live.</b><br>
-<a href="README.tr.md">Türkçe</a> · <a href="#getting-started">Getting started</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="https://discord.gg/TgUDGkwETA"><b>Discord</b></a> · <a href="mailto:contact@beyondiqlabs.com">contact@beyondiqlabs.com</a></p>
+<a href="README.tr.md">Türkçe</a> · <a href="https://github.com/dnzhanozgn/overtonepilot/releases/latest"><b>Download</b></a> · <a href="#getting-started">Getting started</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="https://discord.gg/TgUDGkwETA"><b>Discord</b></a> · <a href="mailto:contact@beyondiqlabs.com">contact@beyondiqlabs.com</a></p>
 
 Overtone Pilot is a Windows desktop assistant for mixing, mastering and arrangement. It reads your open Live set, talks it through with you like an experienced engineer, and shows a clear plan. You approve it, Pilot carries it out in Live and checks the result.
 
@@ -53,7 +53,21 @@ API usage is billed to you by each provider.
 
 ## Getting started
 
-There is no ready-made download yet, so build it from source. You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+1. Download the ZIP from the **[latest release](https://github.com/dnzhanozgn/overtonepilot/releases/latest)**.
+2. Right-click it, choose **Extract All**, and keep the folder together.
+3. Open **OvertonePilot.exe**. You don't need to install .NET.
+
+The app is not code-signed yet, so Windows SmartScreen may warn you. If you downloaded it from the release page and want to run it, choose **More info**, then **Run anyway**. The release page lists the file's SHA-256.
+
+Then open **Connections** in Pilot, add your keys and install the Pilot bridge. The bridge is a small Live extension for copying, moving and warping clips in the Arrangement.
+
+Without Live running, you can still open, measure and compare WAV files.
+
+The [Turkish README](README.tr.md) is the full manual for now. Translating it would be a great first contribution.
+
+### Build from source
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```powershell
 git clone https://github.com/dnzhanozgn/overtonepilot.git
@@ -61,12 +75,6 @@ cd overtonepilot
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -SkipTests
 .\publish\win-x64\OvertonePilot.exe
 ```
-
-Then open **Connections** in Pilot, add your keys and install the Pilot bridge. The bridge is a small Live extension for copying, moving and warping clips in the Arrangement.
-
-Without Live running, you can still open, measure and compare WAV files.
-
-The [Turkish README](README.tr.md) is the full manual for now. Translating it would be a great first contribution.
 
 ## The work behind it
 

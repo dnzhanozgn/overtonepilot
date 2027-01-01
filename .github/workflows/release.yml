@@ -1,0 +1,42 @@
+# "v0.2.23" gibi bir etiket gönderilince Windows paketini bu kaynaktan derler ve Releases sayfasına koyar.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Build the package
+        run: .\build.ps1 -SkipTests -Zip
+      # ZIP boş veriyle, kullanıcının yapacağı gibi ayıklanıp açılır. Açılmazsa sürüm yayımlanmaz.
+      - name: Open the ZIP once
+        run: |
+          Expand-Archive publish\OvertonePilot-*-win-x64.zip "$env:RUNNER_TEMP\zip"
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\empty" | Out-Null
+          & "$env:TEMP\overtone-olcum\bin\Overtone.Pilot.Tests.exe" kayit "$env:RUNNER_TEMP\empty" "$env:RUNNER_TEMP\zip\Overtone Pilot" | Tee-Object opened.txt
+          if ($LASTEXITCODE -or (Select-String -Path opened.txt -Pattern 'HATA|GUNLUK' -Quiet)) { throw 'The package did not open cleanly' }
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = Get-Item publish\OvertonePilot-*-win-x64.zip
+          if ($zip.Name -ne "OvertonePilot-$($env:GITHUB_REF_NAME.TrimStart('v'))-win-x64.zip") { throw "Tag and version differ: $($zip.Name)" }
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          $notes = [IO.File]::ReadAllText("$PWD\RELEASE_NOTES.md") + "`n`nSHA-256 of ``$($zip.Name)``:`n``````text`n$hash`n```````n"
+          [IO.File]::WriteAllText("$PWD\notes.md", $notes)
+          gh release create $env:GITHUB_REF_NAME $zip.FullName --verify-tag --title "Overtone Pilot $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file notes.md
+          if ($LASTEXITCODE) { throw 'Release failed' }
