@@ -28,6 +28,8 @@
   "live.restart": "Pilot'un Live parçası yenilendi. Live'ı kapatıp yeniden aç.",
   "live.restartPick": "Live'ı kapatıp yeniden aç. Sonra Ctrl+, ile ayarlara gir ve MIDI bölümünde boş bir Control Surface satırında OvertonePilot'u seç.",
   "live.pick": "Live'da Ctrl+, ile ayarlara gir ve MIDI bölümünde boş bir Control Surface satırında OvertonePilot'u seç. Bunu bir kez yapman yeter.",
+  "live.older": "Live 11 bağlı. Pilot çalışır, ama bazı özellikler Live 12 ister.",
+  "live.olderList": "Live 11 ile çalışır. Şunlar Live 12 ister: ses dosyasını ya da Suno sesini projeye koymak, locator'a ad vermek, cihazın yerini değiştirmek ve Simpler'daki sesi değiştirmek.",
   "live.fieldMissing": "Live yanıtında {0} alanı yok.",
 
   "section.loop": "Loop, ölçü {0}",

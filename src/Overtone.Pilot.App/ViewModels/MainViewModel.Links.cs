@@ -1,3 +1,4 @@
+using Overtone.Pilot.Core.Execution;
 using Overtone.Pilot.Core.Live;
 using Overtone.Pilot.Core.Localization;
 using CommunityToolkit.Mvvm.Input;
@@ -24,7 +25,10 @@ public sealed partial class MainViewModel
     public static string NameOf(PilotLink link) => link switch { PilotLink.Live => "Ableton Live", PilotLink.Bridge => L.T("bridge.title"), _ => link.ToString() };
 
     /// <summary>Suno yalnız bağlıyken ve planı yetiyorken kullanılır. Yoksa yeni parçaları Pilot MIDI olarak yazar.</summary>
-    public bool CanUseSuno => _s.Suno.IsConnected && !_s.Settings.SunoPlanTooSmall;
+    public bool CanUseSuno => _s.Suno.IsConnected && !_s.Settings.SunoPlanTooSmall && (_s.Connection.Session is not { } s || ActionCatalog.PlacesAudio(s));
+
+    /// <summary>Live 11 bağlıyken gösterilen not: Pilot çalışır, bazı özellikler Live 12 ister.</summary>
+    public bool IsOlderLive => LiveOk && _s.Connection.Session is { } s && !ActionCatalog.NamesLocators(s);
 
     public void SunoPlan(bool tooSmall)
     {

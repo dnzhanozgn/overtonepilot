@@ -28,6 +28,8 @@
   "live.restart": "Live 中的 Pilot 已更新。请关闭 Live 后重新打开。",
   "live.restartPick": "请关闭 Live 后重新打开，然后按 Ctrl+, 进入设置，在 MIDI 中空的 Control Surface 行选择 OvertonePilot。",
   "live.pick": "在 Live 中按 Ctrl+, 进入设置，在 MIDI 中空的 Control Surface 行选择 OvertonePilot。只需做一次。",
+  "live.older": "已连接 Live 11。Pilot 可以使用，但部分功能需要 Live 12。",
+  "live.olderList": "可在 Live 11 中使用。以下功能需要 Live 12：将音频文件或 Suno 声音放入工程、为定位标记命名、移动设备，以及替换 Simpler 中的采样。",
   "live.fieldMissing": "Live 的响应中没有 {0} 字段。",
 
   "section.loop": "循环，第 {0} 小节",

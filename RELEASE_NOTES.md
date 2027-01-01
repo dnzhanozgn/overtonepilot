@@ -2,13 +2,14 @@
 
 **Windows may warn you.** The app is not code-signed yet, so SmartScreen can say "Windows protected your PC". If you downloaded it from this page and want to run it, choose **More info**, then **Run anyway**. You can check the file against the SHA-256 below first.
 
-**New in 0.2.27**
-- Connecting Live is now one step. Everything Live needs comes with Pilot and is put in place by itself; you only select **OvertonePilot** once in Live's MIDI settings.
-- Python and AbletonMCP no longer have to be installed separately. If you already have AbletonMCP, Pilot keeps using your copy.
-- Connections always shows the next step, and finds your User Library even if you moved it.
-- AIFF files open for A/B listening.
+**New in 0.2.28**
+- Live 11 Suite is supported. Pilot tells you which features need Live 12.
+- Fixed in Live 11: adding devices by name, and plans approved after more than a minute.
+- In Live 11, Pilot no longer offers Suno sounds it couldn't place, so no credits are spent on them. It writes the part as MIDI.
 
-**You also need** Windows 10 or 11 x64, Ableton Live 11 or 12 Suite and your own Claude API key. Gemini and Suno are optional. API usage is billed to you by each provider.
+Since 0.2.27, everything Live needs comes with Pilot; you only select **OvertonePilot** once in Live's MIDI settings.
+
+**You also need** Windows 10 or 11 x64, Ableton Live 11 or 12 Suite (some features need 12) and your own Claude API key. Gemini and Suno are optional. API usage is billed to you by each provider.
 
 This is an early version in active testing. Work on a copy of your set. The ZIP below is the same app as a portable folder.
 
@@ -22,12 +23,13 @@ Questions and bugs: [Discord](https://discord.gg/TgUDGkwETA) or [Issues](https:/
 
 **Windows uyarabilir.** Uygulama henüz dijital olarak imzalı değil, bu yüzden SmartScreen "Windows kişisel bilgisayarınızı korudu" diyebilir. Dosyayı bu sayfadan indirdiysen ve açmak istiyorsan **Ek bilgi**, sonra **Yine de çalıştır** de. Önce aşağıdaki SHA-256 ile dosyayı doğrulayabilirsin.
 
-**0.2.27 ile gelenler**
-- Live'ı bağlamak artık tek adım. Live'ın ihtiyacı olan her şey Pilot'la gelir ve kendiliğinden yerine konur; sen yalnız bir kez Live'ın MIDI ayarlarında **OvertonePilot**'u seçersin.
-- Python ve AbletonMCP'yi ayrıca kurmak gerekmiyor. AbletonMCP'n zaten varsa Pilot onu kullanmayı sürdürür.
-- Bağlantılar penceresi hep sıradaki adımı yazar; User Library'yi taşıdıysan da bulur.
-- AIFF dosyaları A/B dinlemede açılır.
+**0.2.28 ile gelenler**
+- Live 11 Suite destekleniyor. Pilot hangi özelliklerin Live 12 istediğini söyler.
+- Live 11'de düzelenler: cihazı adıyla ekleme ve bir dakikadan geç onaylanan planlar.
+- Live 11'de Pilot, projeye koyamayacağı Suno seslerini artık önermez; kredi harcanmaz. Parçayı MIDI olarak yazar.
 
-**Ayrıca gerekenler:** Windows 10 veya 11 x64, Ableton Live 11 veya 12 Suite ve kendi Claude API anahtarın. Gemini ve Suno isteğe bağlı. API kullanımını her sağlayıcı sana faturalar.
+0.2.27'den beri Live'ın ihtiyacı olan her şey Pilot'la gelir; yalnız bir kez Live'ın MIDI ayarlarında **OvertonePilot**'u seçersin.
+
+**Ayrıca gerekenler:** Windows 10 veya 11 x64, Ableton Live 11 veya 12 Suite (bazı özellikler 12 ister) ve kendi Claude API anahtarın. Gemini ve Suno isteğe bağlı. API kullanımını her sağlayıcı sana faturalar.
 
 Bu, hâlâ test edilen erken bir sürüm. Setinin bir kopyasında çalış. Aşağıdaki ZIP aynı uygulamanın kurulmadan çalışan hâli.

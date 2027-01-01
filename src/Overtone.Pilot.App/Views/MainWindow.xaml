@@ -321,6 +321,7 @@
             </ItemsControl>
             <Button x:Name="SecondWav" Style="{StaticResource Link}" Content="{s:T ui.startOpenWav}" Command="{Binding OpenAudioCommand}" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" FontSize="14" Padding="14,6"/>
             <Button x:Name="SecondConnect" Style="{StaticResource Link}" Content="{s:T ui.startConnect}" Command="{Binding ConnectCommand}" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" FontSize="14" Padding="14,6"/>
+            <TextBlock x:Name="OlderLive" Text="{s:T live.older}" Style="{StaticResource Small}" TextAlignment="Center" HorizontalAlignment="Center" MaxWidth="520" Margin="0,14,0,0" Visibility="{Binding IsOlderLive, Converter={StaticResource Vis}}"/>
             <Border x:Name="LinkNotice" Margin="0,22,0,0" CornerRadius="18" Background="{StaticResource GlassSoft}" BorderBrush="{StaticResource EdgeSoft}" BorderThickness="1" Padding="18,14,14,14" s:Motion.Appear="True" Visibility="{Binding HasMissingLinks, Converter={StaticResource Vis}}">
               <DockPanel>
                 <Button DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="{s:T suno.connect}" Command="{Binding OpenLinksCommand}" Margin="14,0,0,0" VerticalAlignment="Center"/>

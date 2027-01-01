@@ -63,6 +63,7 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
 
     private async Task<ActionStep> StepAsync(DraftAction d, SessionInfo session, List<Track> tracks, Dictionary<string, List<string>?> otherChanged, CancellationToken ct)
     {
+        d = ActionCatalog.ForThisLive(d, session);
         var labels = new Dictionary<string, string>();
         var a = (JsonObject)(await ResolveAsync(d.Arguments, labels, ct).ConfigureAwait(false))!;
         a.Remove("expected_track_id");

@@ -28,6 +28,8 @@
   "live.restart": "Часть Pilot внутри Live обновлена. Закрой Live и открой снова.",
   "live.restartPick": "Закрой Live и открой снова. Затем нажми Ctrl+, и в настройках MIDI выбери OvertonePilot в пустой строке Control Surface.",
   "live.pick": "В Live нажми Ctrl+, и в настройках MIDI выбери OvertonePilot в пустой строке Control Surface. Это нужно сделать один раз.",
+  "live.older": "Подключён Live 11. Pilot работает, но для некоторых функций нужен Live 12.",
+  "live.olderList": "Работает с Live 11. Live 12 нужен, чтобы добавлять в проект аудиофайлы и звуки Suno, называть локаторы, перемещать устройства и менять сэмпл в Simpler.",
   "live.fieldMissing": "В ответе Live нет поля {0}.",
 
   "section.loop": "Луп, такты {0}",

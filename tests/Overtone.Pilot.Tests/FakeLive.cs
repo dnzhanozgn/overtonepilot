@@ -144,7 +144,9 @@ public sealed class FakeLive : IToolClient
                 var spot = (int?)a["device_index"] ?? -1;
                 t.Devices.Insert(spot < 0 ? t.Devices.Count : spot, new((string)a["device_name"]!, new FakeParameter("Device On", 1, 0, 1), new FakeParameter("Ceiling", 0, -24, 0, v => FormattableString.Invariant($"{v:0.00} dB"))));
                 return null;
-            case "load_browser_item" when BrowserForgets && !Calls.TakeLast(12).Any(c => c.Tool == "search_browser" && (string?)c.Args["category"] == "audio_effects" && ((string)a["uri"]!).EndsWith(Uri.EscapeDataString((string)c.Args["query"]!))):
+            case "load_browser_item" when BrowserForgets && !Calls.TakeLast(12).Any(c => ((string)a["uri"]!).Contains("#Dynamics:") // Gerçek Live 11'de arama alt klasöre inmez.
+                ? c.Tool == "browse_library" && (string?)c.Args["path"] == "audio_effects/Dynamics"
+                : c.Tool == "search_browser" && ((string)a["uri"]!).EndsWith(Uri.EscapeDataString((string)c.Args["query"]!))):
                 return new("AbletonCommandError", "Browser URI lookup incomplete; use search_browser to obtain a fresh URI", MayHaveApplied: false);
             case "load_browser_item":
                 var name = Uri.UnescapeDataString(((string)a["uri"]!).Split(':', '#')[^1]);

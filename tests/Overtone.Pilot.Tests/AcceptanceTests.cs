@@ -365,6 +365,7 @@ public sealed class AcceptanceTests : IDisposable
     [Fact]
     public Task Eksik_baglanti_acilista_soylenir_hepsi_tek_pencereden_kurulur() => Sta.RunAsync(async () =>
     {
+        _live.LiveVersion = "12.1.0";
         // Live'a daha bakılmadı; eksik diye yazılmaz.
         _vm.OpenLinksCommand.Execute(null);
         Assert.DoesNotContain("Live", _vm.MissingLinks);
@@ -470,6 +471,28 @@ public sealed class AcceptanceTests : IDisposable
         Assert.DoesNotContain(_live.Tracks, t => t.Name == "Hat loop");
     });
 
+    /// <summary>Live 11 dosyadan ses klibi açtırmaz. Suno bağlı olsa da kredi harcanmaz; kullanıcı da neyin Live 12 istediğini görür.</summary>
+    [Fact]
+    public Task Live_11de_suno_kredisi_harcanmaz_ve_sinirlar_soylenir() => Sta.RunAsync(async () =>
+    {
+        _sunoVault.Secret = SunoLogin;
+        _settings.AskBeforeSending = false;
+        Assert.False(_vm.IsOlderLive);
+        await _c.RefreshAsync(default);
+        Assert.True(_vm.IsOlderLive);
+        Assert.Contains("Live 12", new ConnectionsViewModel(_vm).Live.Status);
+        _model.Answer = (_, _) => Task.FromResult(FakeModel.Reply());
+        await Send("9. ölçüye bir hat loop'u ekle");
+        Assert.Contains("Suno'dan ses: kullanılamıyor", _model.Sent[^1].Preview);
+        Assert.Contains("sıfırdan nota yazma: açık", _model.Sent[^1].Preview);
+        Assert.Empty(_sunoNet.Called);
+        _live.LiveVersion = "12.1.0";
+        await _c.RefreshAsync(default);
+        Assert.False(_vm.IsOlderLive);
+        Assert.True(_vm.CanUseSuno);
+        Assert.DoesNotContain("Live 12", new ConnectionsViewModel(_vm).Live.Status);
+    });
+
     [Fact]
     public Task Yarida_kalan_uretim_yeniden_kredi_harcamaz_indirme_hakki_dugmede_yazar() => Sta.RunAsync(async () =>
     {
@@ -504,6 +527,7 @@ public sealed class AcceptanceTests : IDisposable
     [Fact]
     public Task Suno_plani_yetmeyince_parca_midi_olarak_hazirlanir() => Sta.RunAsync(async () =>
     {
+        _live.LiveVersion = "12.1.0";
         _sunoVault.Secret = SunoLogin;
         _settings.AskBeforeSending = false;
         await _c.RefreshAsync(default);

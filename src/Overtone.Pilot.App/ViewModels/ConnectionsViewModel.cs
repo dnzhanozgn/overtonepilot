@@ -56,7 +56,7 @@ public sealed partial class ConnectionsViewModel : ObservableObject, IDisposable
     public IReadOnlyList<LinkRow> Rows { get; }
     public string Summary => L.T(Rows.All(r => r.IsOn || r == Suno) ? "links.all" : "links.some");
 
-    private void OnMain(object? sender, PropertyChangedEventArgs e) { if (e.PropertyName is nameof(MainViewModel.LiveOk) or nameof(MainViewModel.StatusText) or nameof(MainViewModel.LiveStepText) or nameof(MainViewModel.Features)) Refresh(); }
+    private void OnMain(object? sender, PropertyChangedEventArgs e) { if (e.PropertyName is nameof(MainViewModel.LiveOk) or nameof(MainViewModel.StatusText) or nameof(MainViewModel.LiveStepText) or nameof(MainViewModel.IsOlderLive)) Refresh(); }
 
     /// <summary>Durum yazısı yalnız bağlantı değişince yenilenir; son işlemin sonucu ekranda kalır.</summary>
     private void Refresh(LinkRow? changed = null, bool all = false)
@@ -66,7 +66,7 @@ public sealed partial class ConnectionsViewModel : ObservableObject, IDisposable
             var on = _main.IsLinked(r.Link);
             var fresh = all || r == changed || on != r.IsOn;
             r.IsOn = on;
-            if (r == Live) { r.Text = _main.LiveStepText is { Length: > 0 } next ? next : L.T("links.live"); r.Status = _main.StatusText; r.Button = on ? "" : L.T("ui.startConnect"); }
+            if (r == Live) { r.Text = _main.LiveStepText is { Length: > 0 } next ? next : L.T("links.live"); r.Status = _main.StatusText + (_main.IsOlderLive ? "\n" + L.T("live.olderList") : ""); r.Button = on ? "" : L.T("ui.startConnect"); }
             else if (r == Suno) { r.Text = L.T("suno.hint"); r.Button = L.T(_suno is not null ? "ui.cancel" : on ? "suno.disconnect" : "suno.connect"); if (fresh) r.Status = on ? On() : L.T("suno.off"); }
             else if (r == Bridge)
             {

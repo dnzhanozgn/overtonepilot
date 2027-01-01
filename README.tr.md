@@ -193,8 +193,11 @@ Köprü yalnız bu bilgisayardan bağlanan ve anahtarı bilen programa yanıt ve
 
 ## Live sürümüne bağlı sınırlar
 
-- Yerleşik cihazlar Live tarayıcısından yüklenir ve zincirin sonuna gelir. Cihaz taşıma ve rack zinciri ekleme Live 12.3 ister.
-- Dosyadan ses klibi oluşturma Live 12.0.5, Simpler sesini değiştirme 12.4 ister.
+Pilot Live 11 Suite'te de çalışır; bağlanınca açılış ekranı bazı özelliklerin Live 12 istediğini yazar, Bağlantılar penceresi hangileri olduğunu sayar.
+
+- Live 11'de cihazlar zincirin sonuna eklenir. Cihazı seçilen yere koyma, taşıma ve rack zinciri ekleme Live 12.3 ister.
+- Dosyadan ses klibi oluşturma ve Suno sesini projeye koyma Live 12.0.5 ister. Live 11'de Suno bağlı olsa da kredi harcanmaz, yeni parçalar MIDI olarak yazılır.
+- Simpler sesini değiştirme Live 12.4 ister.
 - Live 11'de locator eklenir ama adı yazılamaz.
 - Köprü yokken Arrangement'taki klip kopyalanamaz. Arrangement'ta doğrudan boş MIDI klibi açmak Live 12 ister.
 - Klibin sıfırıncı vuruşuna otomasyon noktası yalnız AbletonMCP bunu desteklediğini bildirdiğinde yazılır.
@@ -213,7 +216,7 @@ Köprü yalnız bu bilgisayardan bağlanan ve anahtarı bilen programa yanıt ve
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-Betik testleri çalıştırır ve paketi `publish\win-x64` klasörüne üretir. `-SkipTests` yalnız paketler, `-Zip` paylaşılacak ZIP dosyasını, `-Setup` kurulum dosyasını da üretir. `installer\test.ps1` kurulumu gerçekten kurup güncelleyerek ve kaldırarak dener. `v0.2.27` gibi bir etiket gönderilince GitHub aynı betikle paketi derleyip Releases sayfasına koyar. `-Live`, açık Live setini salt okunur sınayan testi de ekler.
+Betik testleri çalıştırır ve paketi `publish\win-x64` klasörüne üretir. `-SkipTests` yalnız paketler, `-Zip` paylaşılacak ZIP dosyasını, `-Setup` kurulum dosyasını da üretir. `installer\test.ps1` kurulumu gerçekten kurup güncelleyerek ve kaldırarak dener. `v0.2.28` gibi bir etiket gönderilince GitHub aynı betikle paketi derleyip Releases sayfasına koyar. `-Live`, açık Live setini salt okunur sınayan testi de ekler.
 
 Yeni sürümden önce gerçek Live'da yazma denemesi: Live'da yeni, boş bir set aç (istersen `Pilot Deneme` adıyla kaydet), sonra `.\build.ps1 -LiveYazma` çalıştır. Deneme kanal, cihaz, klip, aranjman ve mastering zinciri kurup hepsini geri alır. Her yazmadan önce açık set yeniden okunur; başka bir kayıtlı proje, içi dolu bir set ya da deneme sürerken açılan yeni bir set ise hiçbir şey yazılmaz. Çalma, kayıt ve kaydetme kapalıdır.
 
@@ -243,7 +246,7 @@ Pilot basit bir istekle başladı: hazır beat basan bir robot değil, odada ger
 
 Bugüne kadar içine girenler:
 
-- **398 otomatik test** ve köprü için 19 test daha: yinelenen kanal adları, kilitli hedefler, yarım kalan planlar, zaman aşımı, seçici geri alma.
+- **403 otomatik test** ve köprü için 19 test daha: yinelenen kanal adları, kilitli hedefler, yarım kalan planlar, zaman aşımı, seçici geri alma.
 - Uygulama, köprü ve testlerle birlikte **yaklaşık 19 bin satır** kod.
 - Kick ve bastan faza, groove'dan mastering'e **39 uzmanlık kılavuzu**.
 - **11 arayüz dili.**
