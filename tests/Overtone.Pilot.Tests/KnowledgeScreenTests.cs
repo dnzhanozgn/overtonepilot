@@ -211,6 +211,21 @@ public sealed class LibraryTests : IDisposable
     [InlineData("???")]
     public void Arama_sozdizimi_calistirilmaz(string q) => Assert.Empty(_l.Search(q));
 
+    [Theory]
+    [InlineData("kick ile bas birbirini boğuyor", "maske.txt")]
+    [InlineData("yüksek geçiren filtre", "filtre.txt")]
+    public async Task Gunluk_studyo_sozleri_ingilizce_kitapta_bulunur(string soru, string belge)
+    {
+        using var d = new TempDir();
+        using var l = new Library(d.File("soz.db"));
+        foreach (var (ad, metin) in new[] { ("maske.txt", "Frequency masking happens when two sources compete in the same low range. Separate them with a short duck or a narrow cut."), ("filtre.txt", "A pass filter removes everything under its corner. Use it on guitars and keys to clean the low range."), ("davul.txt", "The kick drum pattern is flexible and often loud in footwork, where the kick drum leads the rhythm.") })
+        {
+            await File.WriteAllTextAsync(d.File(ad), metin);
+            await l.AddAsync(d.File(ad), true, default);
+        }
+        Assert.Contains(l.Search(soru), p => p.Document == belge);
+    }
+
     [Fact]
     public void Proje_tercihi_duzenlenir_silinir_ve_projeye_ozeldir()
     {
