@@ -1,8 +1,12 @@
 Ready-to-run Windows package. No .NET install and no building needed.
 
-1. Download **OvertonePilot-0.2.24-win-x64.zip** below.
+1. Download **OvertonePilot-0.2.25-win-x64.zip** below.
 2. Right-click it, choose **Extract All**, and keep the folder together.
 3. Open **OvertonePilot.exe** in the **Overtone Pilot** folder.
+
+**New in 0.2.25**
+- Building a chain on the Master no longer fails because the plan has no track number.
+- Before this release, Pilot's plans were run and undone in a real, empty Live 12 set: tracks, mixer, devices, clips, arrangement and a mastering chain.
 
 **New in 0.2.24**
 - Plans no longer stop halfway when you take more than a minute to approve them. Live forgets where a browser item is, so Pilot now looks it up again right before loading.
@@ -25,9 +29,13 @@ Questions and bugs: [Discord](https://discord.gg/TgUDGkwETA) or [Issues](https:/
 
 Hazır Windows paketi. .NET kurman veya derlemen gerekmez.
 
-1. Aşağıdan **OvertonePilot-0.2.24-win-x64.zip** dosyasını indir.
+1. Aşağıdan **OvertonePilot-0.2.25-win-x64.zip** dosyasını indir.
 2. Sağ tıklayıp **Tümünü ayıkla** de, klasörü bir bütün olarak tut.
 3. **Overtone Pilot** klasöründeki **OvertonePilot.exe** dosyasını aç.
+
+**0.2.25 ile gelenler**
+- Master'a zincir kurma planı, kanal numarası yazılmadığı için artık reddedilmez.
+- Bu sürümden önce Pilot'un planları gerçek Live 12'de boş bir sette uygulanıp geri alındı: kanal, mikser, cihaz, klip, aranjman ve mastering zinciri.
 
 **0.2.24 ile gelenler**
 - Planı onaylaman bir dakikadan uzun sürse de plan artık yarıda kalmaz. Live tarayıcıdaki öğenin yerini unutuyordu; Pilot şimdi yüklemeden hemen önce yeniden arıyor.

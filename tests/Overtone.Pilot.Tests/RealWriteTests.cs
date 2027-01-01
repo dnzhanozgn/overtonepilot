@@ -14,7 +14,7 @@ public sealed class LiveWriteFactAttribute : FactAttribute
 }
 
 /// <summary>
-/// Gerçek Live'da yazma denemesi. Yalnız "Pilot Deneme" adlı boş sette yazar; <see cref="TestSetGuard"/> bunu her yazmada yeniden denetler.
+/// Gerçek Live'da yazma denemesi. Yalnız kaydedilmemiş ya da "Pilot Deneme" adlı boş sette yazar; <see cref="TestSetGuard"/> bunu her yazmada yeniden denetler.
 /// Çalma ve kayıt başlatmaz, sonunda her şeyi Pilot'un kendi geri almasıyla kaldırır.
 /// </summary>
 [Trait("Kategori", "GercekLiveYazma")]
@@ -50,7 +50,7 @@ public sealed class RealWriteTests(ITestOutputHelper output) : IAsyncLifetime
     {
         var s = await _g.GetSessionAsync(default);
         var n = await _g.GetSnapshotAsync(default);
-        if (!TestSetGuard.IsTestSet(s.FilePath)) return $"Açık set \"{TestSetGuard.SetName}\" değil; yazılmadı.";
+        if (!TestSetGuard.IsTestSet(s.FilePath, s.SetName)) return "Açık set deneme seti değil; yazılmadı.";
         if (s.IsPlaying || s.RecordMode) return "Transport çalışıyor; yazılmadı.";
         if (s.MasterDevices.Count > 0 || n.Tracks.Any(t => t.SessionClips > 0 || t.Devices.Count > 0)) return "Set boş değil; yazılmadı.";
         foreach (var t in n.Tracks) if ((await _g.GetArrangementAsync(t.Index, default)).Count > 0) return "Arrangement boş değil; yazılmadı.";
@@ -61,7 +61,9 @@ public sealed class RealWriteTests(ITestOutputHelper output) : IAsyncLifetime
     private async Task<string> StateAsync()
     {
         var o = await _g.ReadRawAsync("get_session_info", [], default);
-        foreach (var k in new[] { "can_undo", "can_redo", "song_length" }) o.Remove(k);
+        // Çalma çizgisi setin içeriği değildir; Live aranjmana klip konunca onu kendisi taşır. Yeri ayrıca yazılır.
+        output.WriteLine($"çalma çizgisi: {o["current_song_time"]}");
+        foreach (var k in new[] { "can_undo", "can_redo", "song_length", "current_song_time" }) o.Remove(k);
         var state = new ActionState(_g);
         var text = o.ToJsonString() + "\n" + (await _g.ReadRawAsync("get_track_info", new() { ["track_type"] = "return" }, default)).ToJsonString();
         foreach (var t in (await _g.GetSnapshotAsync(default)).Tracks) text += $"\n{t.Id} {t.Name} {t.Muted} {await state.FingerprintAsync(t.Index, default)}";

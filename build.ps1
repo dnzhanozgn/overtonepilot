@@ -4,7 +4,7 @@
 #   .\build.ps1 -Zip        paylaşılacak ZIP'i de üretir: publish\OvertonePilot-<sürüm>-win-x64.zip
 #   .\build.ps1 -Out <klasör>  paketi başka bir klasöre üretir
 #   .\build.ps1 -Live        açık Live setini salt okunur sınayan testi de çalıştırır
-#   .\build.ps1 -LiveYazma   yalnız "Pilot Deneme" adlı boş sette yazıp geri alan denemeyi çalıştırır, paket üretmez
+#   .\build.ps1 -LiveYazma   yalnız kaydedilmemiş ya da "Pilot Deneme" adlı boş sette yazıp geri alan denemeyi çalıştırır, paket üretmez
 param([switch]$SkipTests, [switch]$Live, [switch]$LiveYazma, [switch]$Zip, [string]$Out = 'publish\win-x64')
 $ErrorActionPreference = 'Stop'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
