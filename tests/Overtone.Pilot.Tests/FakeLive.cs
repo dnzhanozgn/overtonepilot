@@ -67,6 +67,8 @@ public sealed class FakeLive : IToolClient
     /// <summary>Her çağrıdan önce çalışır; onay ile yazma arasına kullanıcı müdahalesi sokmak için.</summary>
     public Action<string, JsonObject>? Before;
     public Func<string, JsonObject, Fault?>? OnWrite;
+    /// <summary>Gerçek sunucu gibi: adres az önce aranmadıysa bulunamaz ve yükleme reddedilir.</summary>
+    public bool BrowserForgets;
     public Func<JsonObject, JsonObject>? Record;
     public Func<string, JsonObject, JsonObject>? Audio;
 
@@ -138,6 +140,12 @@ public sealed class FakeLive : IToolClient
                 return null;
             case "delete_track": Tracks.Remove(t); return null;
             case "delete_device": t.Devices.RemoveAt((int)a["device_index"]!); return null;
+            case "insert_device":
+                var spot = (int?)a["device_index"] ?? -1;
+                t.Devices.Insert(spot < 0 ? t.Devices.Count : spot, new((string)a["device_name"]!, new FakeParameter("Device On", 1, 0, 1), new FakeParameter("Ceiling", 0, -24, 0, v => FormattableString.Invariant($"{v:0.00} dB"))));
+                return null;
+            case "load_browser_item" when BrowserForgets && !Calls.TakeLast(12).Any(c => c.Tool == "search_browser" && (string?)c.Args["category"] == "audio_effects" && ((string)a["uri"]!).EndsWith(Uri.EscapeDataString((string)c.Args["query"]!))):
+                return new("AbletonCommandError", "Browser URI lookup incomplete; use search_browser to obtain a fresh URI", MayHaveApplied: false);
             case "load_browser_item":
                 var name = Uri.UnescapeDataString(((string)a["uri"]!).Split(':', '#')[^1]);
                 t.Devices.Add(new(name, new FakeParameter("Device On", 1, 0, 1), new FakeParameter("Ceiling", 0, -24, 0, v => FormattableString.Invariant($"{v:0.00} dB"))));

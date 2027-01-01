@@ -12,7 +12,11 @@ public sealed record ActionTrack(int Index, string? Id);
 /// Kullanıcının gördüğü ve onayladığı çağrının kendisi. Title ve Detail çağrıdan üretilir, Summary modelin açıklamasıdır.
 /// Track.Id boşsa kanal bu planın önceki adımında oluşacaktır.
 /// </summary>
-public sealed record ActionStep(string Id, string Tool, JsonObject Arguments, string Title, string Detail, string Summary, IReadOnlyList<ActionTrack> Tracks, bool Reversible, string? Warning = null, string? DeviceName = null, IReadOnlyDictionary<string, ActionCell>? Before = null);
+public sealed record ActionStep(string Id, string Tool, JsonObject Arguments, string Title, string Detail, string Summary, IReadOnlyList<ActionTrack> Tracks, bool Reversible, string? Warning = null, string? DeviceName = null, IReadOnlyDictionary<string, ActionCell>? Before = null)
+{
+    /// <summary>Tarayıcıdan yüklenecek öğenin adı; adres yüklemeden hemen önce bu adla tazelenir.</summary>
+    public string? Item { get; init; }
+}
 
 public sealed record ActionCell(JsonNode? Value, string? Display, string Label);
 

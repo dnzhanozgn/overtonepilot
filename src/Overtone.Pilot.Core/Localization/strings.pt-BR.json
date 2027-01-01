@@ -557,6 +557,7 @@
   "action.newTrack": "Faixa nova",
   "action.changesTempo": "Também muda o andamento do set.",
   "action.replaces": "Substitui {0} na faixa.",
+  "action.sampleNeedsMidi": "{0} é um arquivo de áudio e não pode ser carregado como dispositivo em uma faixa de áudio, de retorno ou master. Em uma faixa MIDI, ele abre no Simpler.",
   "action.changesClip": "Muda o clipe {0} neste slot.",
   "action.overwrites": "Sobrescreve: {0}.",
   "action.noSlot": "Nenhum slot de clipe informado.",

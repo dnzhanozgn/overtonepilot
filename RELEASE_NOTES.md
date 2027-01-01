@@ -1,8 +1,13 @@
 Ready-to-run Windows package. No .NET install and no building needed.
 
-1. Download **OvertonePilot-0.2.23-win-x64.zip** below.
+1. Download **OvertonePilot-0.2.24-win-x64.zip** below.
 2. Right-click it, choose **Extract All**, and keep the folder together.
 3. Open **OvertonePilot.exe** in the **Overtone Pilot** folder.
+
+**New in 0.2.24**
+- Plans no longer stop halfway when you take more than a minute to approve them. Live forgets where a browser item is, so Pilot now looks it up again right before loading.
+- Pilot no longer tries to load an audio file as a device on an audio track.
+- Listening asks Gemini for shorter thinking on the Fast and Balanced speeds.
 
 **Windows may warn you.** The app is not code-signed yet, so SmartScreen can say "Windows protected your PC". If you downloaded it from this page and want to run it, choose **More info**, then **Run anyway**. You can check the file against the SHA-256 below first.
 
@@ -20,9 +25,14 @@ Questions and bugs: [Discord](https://discord.gg/TgUDGkwETA) or [Issues](https:/
 
 Hazır Windows paketi. .NET kurman veya derlemen gerekmez.
 
-1. Aşağıdan **OvertonePilot-0.2.23-win-x64.zip** dosyasını indir.
+1. Aşağıdan **OvertonePilot-0.2.24-win-x64.zip** dosyasını indir.
 2. Sağ tıklayıp **Tümünü ayıkla** de, klasörü bir bütün olarak tut.
 3. **Overtone Pilot** klasöründeki **OvertonePilot.exe** dosyasını aç.
+
+**0.2.24 ile gelenler**
+- Planı onaylaman bir dakikadan uzun sürse de plan artık yarıda kalmaz. Live tarayıcıdaki öğenin yerini unutuyordu; Pilot şimdi yüklemeden hemen önce yeniden arıyor.
+- Pilot artık bir ses dosyasını ses kanalına cihaz gibi yüklemeye çalışmaz.
+- Hızlı ve Dengeli hızlarda Gemini'den dinlerken daha kısa düşünmesi istenir.
 
 **Windows uyarabilir.** Uygulama henüz dijital olarak imzalı değil, bu yüzden SmartScreen "Windows kişisel bilgisayarınızı korudu" diyebilir. Dosyayı bu sayfadan indirdiysen ve açmak istiyorsan **Ek bilgi**, sonra **Yine de çalıştır** de. Önce aşağıdaki SHA-256 ile dosyayı doğrulayabilirsin.
 

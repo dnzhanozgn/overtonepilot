@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -64,6 +65,8 @@ public sealed class GeminiListener(ICredentialStore credentials, Func<PilotSetti
             ["store"] = false,
             ["system_instruction"] = Instruction,
             ["input"] = input,
+            // Model kendi hâlinde en uzun düşünmeyi seçer ve kullanıcı bekler; o düzey yalnız "özenli" hızda istenir.
+            ["generation_config"] = new JsonObject { ["thinking_level"] = settings().Effort is "high" or "max" ? "high" : "low" },
             ["response_format"] = new JsonObject { ["type"] = "text", ["mime_type"] = "application/json", ["schema"] = JsonNode.Parse(Schema) },
         };
         ModelException? first = null;
@@ -74,8 +77,9 @@ public sealed class GeminiListener(ICredentialStore credentials, Func<PilotSetti
             // Yoğunluk çoğu kez birkaç saniyede geçer. Yedek modeller birer kez denenir ki kullanıcı uzun beklemesin.
             for (var i = 0; ; i++)
             {
+                var clock = Stopwatch.StartNew();
                 var (hearing, error, busy, again) = await AskAsync(json, model, key, clips, ct).ConfigureAwait(false);
-                if (hearing is not null) return hearing;
+                if (hearing is not null) { log?.Write(FormattableString.Invariant($"listen: {model}, {clips.Sum(c => c.Seconds):0.0} sn ses, yanıt {clock.ElapsedMilliseconds} ms")); return hearing; }
                 log?.Write($"listen: {model} {error!.Failure} {error.Message}");
                 if (!busy && (first is null || error!.Failure != ModelFailure.UnknownModel)) throw error!;
                 first ??= error;

@@ -13,6 +13,17 @@ public sealed partial class HandleBook
     [GeneratedRegex(@"^(?:[A-Za-z]:[\\/]|\\\\)")] private static partial Regex AbsolutePath();
     public static bool IsPath(string s) => AbsolutePath().IsMatch(s);
 
+    // Live'ın tarayıcı adresi kökünü söyler: query:AudioFx#EQ%20Eight.
+    private static readonly Dictionary<string, string> Roots = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Synths"] = "instruments", ["Sounds"] = "sounds", ["Drums"] = "drums", ["AudioFx"] = "audio_effects", ["MidiFx"] = "midi_effects", ["Plugins"] = "plugins", ["M4L"] = "max_for_live",
+        ["UserLibrary"] = "user_library", ["LivePacks"] = "packs", ["Samples"] = "samples", ["Clips"] = "clips", ["CurrentProject"] = "current_project",
+    };
+    /// <summary>Adresin bulunduğu tarayıcı klasörü. Tanınmıyorsa null.</summary>
+    public static string? RootOf(string uri) => uri.StartsWith("query:", StringComparison.OrdinalIgnoreCase) ? Roots.GetValueOrDefault(uri[6..].Split('#', ':')[0]) : null;
+    /// <summary>Öğe bir ses dosyası mı? Live onu cihaz olarak değil, MIDI kanalında Simpler ile açar.</summary>
+    public static bool IsSample(string name) => Path.GetExtension(name).ToLowerInvariant() is ".wav" or ".aif" or ".aiff" or ".flac" or ".mp3" or ".ogg" or ".m4a";
+
     public void Clear() { lock (_gate) _items.Clear(); }
 
     public string Give(string prefix, string value, string label)

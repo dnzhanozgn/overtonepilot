@@ -557,6 +557,7 @@
   "action.newTrack": "Nouvelle piste",
   "action.changesTempo": "Change aussi le tempo du set.",
   "action.replaces": "Remplace {0} sur la piste.",
+  "action.sampleNeedsMidi": "{0} est un fichier audio : il ne peut pas être chargé comme appareil sur une piste audio, de retour ou master. Sur une piste MIDI, il s'ouvre dans Simpler.",
   "action.changesClip": "Modifie le clip {0} de cet emplacement.",
   "action.overwrites": "Écrase : {0}.",
   "action.noSlot": "Aucun emplacement de clip indiqué.",

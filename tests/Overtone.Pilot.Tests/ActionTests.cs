@@ -73,6 +73,61 @@ public sealed class ActionTests : IDisposable
         A("set_device_parameter", """{"track_index":0,"track_type":"master","device_index":1,"values":{"Ceiling":"-1.00 dB"}}"""),
     ];
 
+    /// <summary>Kullanıcı planı bir dakikadan uzun okuyunca Live tarayıcıdaki adresi unutur; plan bu yüzden yarıda kalmamalı.</summary>
+    [Fact]
+    public async Task Onay_beklerken_unutulan_tarayici_adresi_yuklemeden_once_tazelenir()
+    {
+        var (steps, issues) = await Plan(Mastering);
+        Assert.Empty(issues);
+        _live.BrowserForgets = true;
+        Assert.All(await Apply(steps), r => Assert.True(r.Ok, r.Message));
+        Assert.Equal(["Glue Compressor", "Limiter"], _live.Master.Devices.Select(d => d.Name));
+        // Yükleme yine yalnız bir kez istenir.
+        Assert.Equal(2, _live.Writes.Count(w => w.Tool == "load_browser_item"));
+    }
+
+    [Fact]
+    public async Task Tazeleme_aramasi_olmazsa_yukleme_yine_denenir()
+    {
+        var (steps, _) = await Plan(Mastering);
+        _live.Before = (tool, _) => { if (tool == "search_browser") throw new McpTimeoutException("süre doldu"); };
+        Assert.All(await Apply(steps), r => Assert.True(r.Ok, r.Message));
+    }
+
+    /// <summary>Ses kanalına yüklenen dosya cihaz olmaz, bir yuvaya klip diye düşebilir ve geri alınamazdı.</summary>
+    [Fact]
+    public async Task Ses_dosyasi_ses_kanalina_cihaz_diye_yuklenmez_midi_kanalina_yuklenir()
+    {
+        var h = _handles.Give("item", "query:Samples#FileId_7", "Vurus.wav");
+        foreach (var where in new[] { "\"track_index\":4", "\"track_type\":\"master\"" })
+            Assert.Contains("Simpler", Assert.Single((await Plan(A("load_browser_item", $$"""{"uri":"{{h}}",{{where}}}"""))).Issues).Reason);
+        Assert.Empty((await Plan(A("create_track", """{"kind":"midi","name":"Vurus"}"""), A("load_browser_item", $$"""{"uri":"{{h}}","track_index":5}"""))).Issues);
+        _live.Tracks[4].Type = "midi";
+        Assert.Empty((await Plan(A("load_browser_item", $$"""{"uri":"{{h}}","track_index":4}"""))).Issues);
+        Assert.Empty(_live.Writes);
+    }
+
+    [Fact]
+    public async Task Adiyla_eklenen_cihazin_ayari_cihaz_adiyla_gorunur_ve_denetlenir()
+    {
+        _live.LiveVersion = "12.4.6";
+        DraftAction[] plan = [A("insert_device", """{"track_index":0,"device_name":"limiter"}"""), A("set_device_parameter", """{"track_index":0,"device_index":1,"values":{"Ceiling":"-1.00 dB"}}""")];
+        var (steps, issues) = await Plan(plan);
+        Assert.Empty(issues);
+        Assert.Equal("limiter", steps[0].Detail);
+        Assert.Equal("Limiter", steps[1].DeviceName);
+        Assert.StartsWith("Limiter, ", steps[1].Detail);
+        // Arada zincire başka cihaz girerse ayar onun üstüne yazılmaz.
+        _live.OnWrite = (tool, _) => { if (tool == "insert_device") _live.Tracks[0].Devices.Insert(0, new("Utility")); return null; };
+        Assert.DoesNotContain(_live.Writes, w => w.Tool == "set_device_parameter");
+        Assert.False((await Apply(steps))[1].Ok);
+        Assert.DoesNotContain(_live.Writes, w => w.Tool == "set_device_parameter");
+    }
+
+    [Theory]
+    [InlineData("query:AudioFx#EQ%20Eight", "audio_effects"), InlineData("query:Synths#Drift", "instruments"), InlineData("query:Samples#FileId_7", "samples"), InlineData("userfolder:C%3A#Kit.adg", null)]
+    public void Adresten_tarayici_klasoru_bulunur(string uri, string? root) => Assert.Equal(root, HandleBook.RootOf(uri));
+
     private static readonly DraftAction[] Clip =
     [
         A("write_clip_notation", """{"track_index":0,"clip_index":0,"notation":"1|1 C3","length":16}"""),

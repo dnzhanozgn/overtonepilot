@@ -557,6 +557,7 @@
   "action.newTrack": "新しいトラック",
   "action.changesTempo": "セットのテンポも変わります。",
   "action.replaces": "トラックの{0}と入れ替わります。",
+  "action.sampleNeedsMidi": "{0}はオーディオファイルなので、オーディオ、リターン、マスタートラックにデバイスとして読み込めません。MIDIトラックではSimplerで開きます。",
   "action.changesClip": "このスロットのクリップ{0}を変えます。",
   "action.overwrites": "上書きします: {0}。",
   "action.noSlot": "クリップスロットの指定がありません。",

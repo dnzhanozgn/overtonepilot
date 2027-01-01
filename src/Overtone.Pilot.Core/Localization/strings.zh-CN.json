@@ -557,6 +557,7 @@
   "action.newTrack": "新轨道",
   "action.changesTempo": "还会改变工程的速度。",
   "action.replaces": "会替换轨道上的 {0}。",
+  "action.sampleNeedsMidi": "{0} 是音频文件，不能作为设备加载到音频、返送或主轨道。在 MIDI 轨道上会用 Simpler 打开。",
   "action.changesClip": "会改动这个槽位里的片段 {0}。",
   "action.overwrites": "会覆盖：{0}。",
   "action.noSlot": "没有指定片段槽位。",

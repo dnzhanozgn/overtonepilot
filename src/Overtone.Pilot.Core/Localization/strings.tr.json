@@ -557,6 +557,7 @@
   "action.newTrack": "Yeni kanal",
   "action.changesTempo": "Setin temposunu da değiştirir.",
   "action.replaces": "Kanaldaki {0} enstrümanının yerine geçer.",
+  "action.sampleNeedsMidi": "{0} bir ses dosyası; ses kanalına, return'e ya da master'a cihaz olarak yüklenmez. MIDI kanalına yüklenirse Simpler'da açılır.",
   "action.changesClip": "Bu yuvadaki {0} klibini değiştirir.",
   "action.overwrites": "Üstüne yazar: {0}.",
   "action.noSlot": "Klip yuvası belirtilmemiş.",

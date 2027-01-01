@@ -557,6 +557,7 @@
   "action.newTrack": "새 트랙",
   "action.changesTempo": "세트의 템포도 바꿉니다.",
   "action.replaces": "트랙의 {0}을(를) 대신합니다.",
+  "action.sampleNeedsMidi": "{0}은(는) 오디오 파일이라 오디오, 리턴, 마스터 트랙에 디바이스로 불러올 수 없습니다. MIDI 트랙에서는 Simpler로 열립니다.",
   "action.changesClip": "이 슬롯의 클립 {0}을(를) 바꿉니다.",
   "action.overwrites": "덮어씁니다: {0}.",
   "action.noSlot": "클립 슬롯이 지정되지 않았습니다.",

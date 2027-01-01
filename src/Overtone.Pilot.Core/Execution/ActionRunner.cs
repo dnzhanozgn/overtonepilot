@@ -71,6 +71,7 @@ public sealed class ActionRunner(LiveGateway live, ActionJournal journal, LockBo
         var slot = kind == ActionKind.WritesClip ? ActionCatalog.Slot(s.Tool, a) : null;
         try
         {
+            if (s.Item is { } item) await FreshenAsync(item, LiveGateway.S(a["uri"]) ?? LiveGateway.S(a["rack_uri"]), ct).ConfigureAwait(false);
             var session = await live.GetSessionAsync(ct).ConfigureAwait(false);
             var n = await live.GetSnapshotAsync(ct).ConfigureAwait(false);
             if (new SetIdentity(n.Scope, session.FilePath, session.SetName) != set) return Fail(ActionOutcome.Stale, L.T("exec.setChanged"));
@@ -165,6 +166,17 @@ public sealed class ActionRunner(LiveGateway live, ActionJournal journal, LockBo
             journal.Record(record with { Status = JournalStatus.Unknown, Note = e.Message });
             return Fail(ActionOutcome.Unknown, L.F("action.unknownResult", e.Message));
         }
+    }
+
+    /// <summary>
+    /// Sunucu tarayıcı öğelerini bir dakika hatırlar; onay daha uzun sürerse adresi bulamaz ve yüklemeyi reddeder. Aynı ad yeniden aranınca hatırlar.
+    /// Yalnız okur. Arama olmazsa yükleme yine denenir, son sözü Live söyler.
+    /// </summary>
+    private async Task FreshenAsync(string item, string? uri, CancellationToken ct)
+    {
+        if (uri is null || !live.Tools.ContainsKey("search_browser")) return;
+        try { await live.ReadRawAsync("search_browser", new() { ["query"] = item, ["category"] = HandleBook.RootOf(uri), ["max_results"] = 100 }, ct).ConfigureAwait(false); }
+        catch (Exception e) when (e is LiveToolException or McpException) { }
     }
 
     // Planın kendi yerleştirdiği klibin adı önceden bilinmeyebilir; yeri her zaman bilinir.
