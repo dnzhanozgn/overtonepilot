@@ -5,8 +5,13 @@
   </picture>
 </p>
 
-<p align="center"><b>The sound engineer sitting next to you in Ableton Live.</b><br>
-<a href="README.tr.md">Türkçe</a> · <a href="https://github.com/dnzhanozgn/overtonepilot/releases/latest"><b>Download</b></a> · <a href="#getting-started">Getting started</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="https://discord.gg/TgUDGkwETA"><b>Discord</b></a> · <a href="mailto:contact@beyondiqlabs.com">contact@beyondiqlabs.com</a></p>
+<p align="center"><b>The sound engineer sitting next to you in Ableton Live.</b></p>
+
+<p align="center"><a href="https://github.com/dnzhanozgn/overtonepilot/releases/latest/download/OvertonePilot-Setup.exe"><img src="assets/download.svg" alt="Download for Windows" height="60"></a><br>
+<sub>Free and open source · Windows 10 or 11 · Ableton Live 11 or 12 Suite</sub><br>
+You can also download it from the <a href="https://dnzhanozgn.github.io/overtone/"><b>official site</b></a>.</p>
+
+<p align="center"><a href="README.tr.md">Türkçe</a> · <a href="https://dnzhanozgn.github.io/overtone/"><b>Website</b></a> · <a href="#getting-started">Getting started</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="https://discord.gg/TgUDGkwETA"><b>Discord</b></a> · <a href="mailto:contact@beyondiqlabs.com">contact@beyondiqlabs.com</a></p>
 
 Overtone Pilot is a Windows desktop assistant for mixing, mastering and arrangement. It reads your open Live set, talks it through with you like an experienced engineer, and shows a clear plan. You approve it, Pilot carries it out in Live and checks the result.
 

@@ -5,8 +5,13 @@
   </picture>
 </p>
 
-<p align="center"><b>Ableton Live'da yanında oturan ses mühendisi.</b><br>
-<a href="README.md">English</a> · <a href="https://github.com/dnzhanozgn/overtonepilot/releases/latest"><b>İndir</b></a> · <a href="#çalıştırma">Çalıştırma</a> · <a href="CONTRIBUTING.md#türkçe">Katkı</a> · <a href="https://discord.gg/TgUDGkwETA"><b>Discord</b></a> · <a href="mailto:contact@beyondiqlabs.com">contact@beyondiqlabs.com</a></p>
+<p align="center"><b>Ableton Live'da yanında oturan ses mühendisi.</b></p>
+
+<p align="center"><a href="https://github.com/dnzhanozgn/overtonepilot/releases/latest/download/OvertonePilot-Setup.exe"><img src="assets/download.tr.svg" alt="Windows için indir" height="60"></a><br>
+<sub>Ücretsiz ve açık kaynak · Windows 10 veya 11 · Ableton Live 11 veya 12 Suite</sub><br>
+<a href="https://dnzhanozgn.github.io/overtone/"><b>Resmî siteden</b></a> de indirebilirsin.</p>
+
+<p align="center"><a href="README.md">English</a> · <a href="https://dnzhanozgn.github.io/overtone/"><b>Site</b></a> · <a href="#çalıştırma">Çalıştırma</a> · <a href="CONTRIBUTING.md#türkçe">Katkı</a> · <a href="https://discord.gg/TgUDGkwETA"><b>Discord</b></a> · <a href="mailto:contact@beyondiqlabs.com">contact@beyondiqlabs.com</a></p>
 
 Overtone Pilot, Ableton Live 11 ve 12 Suite için miks, mastering ve aranjman asistanıdır. Açık projeni okur, deneyimli bir ses mühendisi gibi seninle konuşur ve ne yapacağını bir plan olarak gösterir. Sen onaylarsan Live'da uygular ve sonucu denetler.
 
