@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#191919">
+  <title>Overtone Pilot — A sound engineer for Ableton Live</title>
+  <meta name="description" content="An open-source Windows assistant for mixing, mastering and arranging in Ableton Live 12 Suite. Review the plan, approve the changes and listen back.">
+  <meta name="author" content="BeyondIQ Labs">
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Overtone Pilot">
+  <meta property="og:title" content="Overtone Pilot — The sound engineer sitting next to you.">
+  <meta property="og:description" content="Mix, master and arrange in Ableton Live 12 Suite. You approve every change. Open source, in active testing.">
+  <meta property="og:url" content="https://dnzhanozgn.github.io/overtonepilot/">
+  <meta property="og:image" content="https://dnzhanozgn.github.io/overtonepilot/assets/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Overtone Pilot and Mono, the studio cat, above a fine sound wave.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://dnzhanozgn.github.io/overtonepilot/assets/share.png">
+  <meta name="twitter:image:alt" content="Overtone Pilot — The sound engineer sitting next to you.">
+  <link rel="stylesheet" href="./site.css">
+  <script src="./site.js" defer></script>
+</head>
+<body id="top">
+  <div id="hello" hidden aria-hidden="true">
+    <span>hello</span><span lang="tr">merhaba</span><span lang="es">hola</span><span lang="fr">bonjour</span><span lang="it">ciao</span><span lang="ja">こんにちは</span>
+  </div>
+  <a class="skip" href="#main" data-tr="İçeriğe geç">Skip to content</a>
+  <header class="topbar">
+    <div class="nav-wrap">
+      <a class="brand" href="#top"><img src="./assets/overtone-pilot.svg" width="1770" height="380" alt="Overtone Pilot"></a>
+      <nav id="navigation" aria-label="Main navigation" data-label="Ana menü">
+        <a href="#how" data-tr="Nasıl çalışır?">How it works</a>
+        <a href="#features" data-tr="Özellikler">Features</a>
+        <a href="#requirements" data-tr="Gerekenler">Requirements</a>
+        <a href="#contribute" data-tr="Katkı ver">Contribute</a>
+      </nav>
+      <div class="utilities">
+        <a href="https://discord.gg/TgUDGkwETA" class="discord">Discord</a>
+        <div class="languages" role="group" aria-label="Language" data-label="Dil">
+          <button type="button" lang="en" aria-label="English" aria-pressed="true" data-lang="en">EN</button>
+          <button type="button" lang="tr" aria-label="Türkçe" aria-pressed="false" data-lang="tr">TR</button>
+        </div>
+        <button class="menu" type="button" aria-label="Menu" data-label="Menü" aria-controls="navigation" aria-expanded="false"><i></i><i></i></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="headline">
+      <div class="hero-copy">
+        <p class="status"><i aria-hidden="true"></i><span data-tr="Erken sürüm, testler sürüyor">Early version, in active testing</span></p>
+        <h1 id="headline"><span data-tr="Yanı başındaki">The sound engineer</span> <span data-tr="ses mühendisi.">sitting next to you.</span></h1>
+        <p class="lede" data-tr="Pilot, Ableton Live 12 Suite’te miks, mastering ve aranjman için bir plan çıkarır ve yalnızca sen onaylayınca uygular.">Pilot helps you mix, master and arrange in Ableton Live 12 Suite and waits for your approval before making a change.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/dnzhanozgn/overtonepilot" data-tr="GitHub’da incele">View on GitHub</a>
+          <a class="button secondary" href="#how"><span data-tr="Nasıl çalışır?">See how it works</span><i class="equalizer" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i></a>
+        </div>
+      </div>
+      <div class="score">
+        <svg class="wave" viewBox="0 0 1440 268" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="spectrum">
+              <stop stop-color="#ff8100"/><stop offset=".5" stop-color="#f31a98"/><stop offset="1" stop-color="#8b0df9"/>
+            </linearGradient>
+          </defs>
+          <g id="threads"></g>
+          <path id="signal" stroke="url(#spectrum)" vector-effect="non-scaling-stroke" d="M-5 132 C150 116 209 14 350 82 S531 202 720 185 S948 78 1098 92 S1294 215 1445 120"/>
+          <g id="specks" aria-hidden="true"></g>
+        </svg>
+        <a class="mono-link" href="#mono" aria-label="Meet Mono, the studio cat" data-label="Stüdyo kedisi Mono’yla tanış">
+          <img src="./assets/mono-seated.webp" width="480" height="480" alt="Mono wearing headphones and a bright scarf" data-alt="Kulaklıklı ve renkli fularlı stüdyo kedisi Mono" fetchpriority="high">
+        </a>
+      </div>
+    </section>
+
+    <section id="how" class="wrap section" aria-labelledby="how-title">
+      <div class="reveal">
+        <h2 id="how-title" data-tr="Nasıl çalışır?">How it works</h2>
+        <div class="workflow columns">
+          <div class="request glass">
+            <p class="caption" data-tr="Senin isteğin">Your request</p>
+            <blockquote data-tr="“Nakarat fazla dolu. Kick’le bası biraz ayır ama davulun groove’u aynı kalsın.”">“The chorus is too full. Separate the kick and bass a little, but keep the drum groove.”</blockquote>
+          </div>
+          <div class="steps">
+            <details open name="workflow">
+              <summary><span data-tr="Söyle">Ask</span></summary>
+              <p data-tr="Ne duyduğunu ve neyin aynı kalmasını istediğini anlat. Pilot açık projendeki kanallara, kliplere ve efektlere bakar.">Tell Pilot what you hear and what you want to keep. It reads the tracks, clips and devices in your open Live set.</p>
+            </details>
+            <details name="workflow">
+              <summary><span data-tr="Planı gör">Review the plan</span></summary>
+              <p data-tr="Pilot, kick’e yer açmak için basın alt frekanslarında küçük bir EQ ayarı önerebilir. Hangi kanalda neyi değiştireceğini önceden görürsün.">Pilot might suggest a small EQ cut on the bass to make room for the kick. You see which track and settings it would change.</p>
+            </details>
+            <details name="workflow">
+              <summary><span data-tr="Onayla">Approve</span></summary>
+              <p data-tr="Plan içine sinince onayla. Pilot projeyi tekrar kontrol eder ve ayarı Live’da uygular. Davulun zamanlaması aynı kalır.">When the plan feels right, approve it. Pilot checks the set again and makes the adjustment in Live, leaving the drum timing alone.</p>
+            </details>
+            <details name="workflow">
+              <summary><span data-tr="Dinle">Listen</span></summary>
+              <p data-tr="Pilot sonucu denetler. Nakaratın iki hâlini aynı ses yüksekliğinde dinle. Kick artık daha net mi? Groove hâlâ yerinde mi?">Pilot checks the result. Listen to both versions of the chorus at the same loudness. Is the kick clearer? Does the groove still feel right?</p>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="wrap section" aria-labelledby="features-title">
+      <div class="columns reveal">
+        <div class="feature-intro">
+          <h2 id="features-title" data-tr="Pilot neler yapar?">What Pilot can do</h2>
+          <figure>
+            <img src="./assets/welcome.png" width="440" height="275" loading="lazy" decoding="async" alt="Pilot’s welcome screen with project review, arrangement, mix review, mastering chain and WAV options" data-alt="Pilot’un proje inceleme, aranjman, miks kontrolü, mastering zinciri ve WAV açma seçeneklerini gösteren karşılama ekranı">
+            <figcaption data-tr="Overtone Pilot’ın karşılama ekranı">Overtone Pilot’s welcome screen</figcaption>
+          </figure>
+        </div>
+        <div class="list">
+          <article>
+            <h3 data-tr="Projeni inceler">Review your set</h3>
+            <p data-tr="Kanalları, notaları, klipleri ve efekt zincirlerini inceler. Nelerin iyi duyulduğunu ve önce nereye el atacağını anlatır.">Pilot looks through tracks, notes, clips and devices, then points out what works and what it would tackle first.</p>
+          </article>
+          <article>
+            <h3 data-tr="Miks ve mastering yapar">Mix and master</h3>
+            <p data-tr="Live’ın efektleriyle zincirler kurar, pan ve send ayarlarını yapar.">Build processing chains with Live’s devices and fine-tune the panning, sends and effect settings on individual tracks.</p>
+          </article>
+          <article>
+            <h3 data-tr="Kendi kliplerinle aranje eder">Arrange with your clips</h3>
+            <p data-tr="Girişten finale kadar kendi kliplerini taşır, kopyalar ya da sessize alır. Yeni bir parti istersen MIDI yazar, Suno bağlıysa ses de üretebilir.">Pilot moves, copies or mutes your clips to shape the arrangement. Ask for a new part and it can write MIDI or generate audio with Suno.</p>
+          </article>
+          <article>
+            <h3 data-tr="Dinler, ölçer ve karşılaştırır">Listen, measure and compare</h3>
+            <p data-tr="Gemini’yi bağlarsan seçtiğin bölümü dinleyebilir. LUFS ve true peak değerlerini ölçer. A/B karşılaştırmasında iki kaydın ses yüksekliğini eşitler.">With Gemini connected, Pilot can listen to a section. It measures LUFS and true peak and matches loudness for A/B comparisons.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section control" id="control" aria-labelledby="control-title">
+      <div class="columns reveal">
+        <div>
+          <h2 id="control-title" data-tr="Kontrol sende.">You stay in control.</h2>
+          <p class="lead" data-tr="Planı sen onaylamadan Pilot değişiklik yapmaz. Kilitlediğin kanallara dokunmaz.">Pilot waits for you to approve the plan. Locked tracks stay untouched.</p>
+        </div>
+        <div class="list">
+          <article>
+            <h3 data-tr="Geri alabileceğin adımlar belli">Know what you can undo</h3>
+            <p data-tr="Yalnızca Pilot’un yaptığı değişiklikleri geri alabilirsin. Geri alınamayan adımları onay vermeden önce görürsün.">Undo only reverses Pilot’s changes. Any step that can’t be undone is flagged before you approve.</p>
+          </article>
+          <article>
+            <h3 data-tr="Sesin nereye gittiğini bil">Know where the audio goes</h3>
+            <p data-tr="Pilot bir bölümü dinlerken ayrıca onay istemeden geçici bir kanala kaydeder. Sadece Gemini bağlıysa dinleme sırasında Google’a mono bir kopya gönderir. Claude’a ses gitmez.">Listening uses a temporary recording track and needs no separate approval. Pilot sends a mono copy to Google only when listening with Gemini connected. Claude never receives audio.</p>
+          </article>
+          <article>
+            <h3 data-tr="Anahtarların bilgisayarında kalır">Keep your keys on your PC</h3>
+            <p data-tr="Pilot, API anahtarlarını Windows Kimlik Bilgileri Yöneticisi’nde saklar.">Pilot stores your API keys in Windows Credential Manager.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="mono" class="wrap" aria-labelledby="mono-title">
+      <div class="glass mono-stage reveal">
+        <div class="dancer" aria-hidden="true"><img src="./assets/mono-poses.webp" alt="" width="1152" height="768" loading="lazy" decoding="async"></div>
+        <div>
+          <h2 id="mono-title" data-tr="Bu da Mono.">Meet Mono.</h2>
+          <p data-tr="Pilot’u küçülttüğünde stüdyo kedin ekranda kalır ve parçanın temposuna ayak uydurur.">Minimize Pilot and your studio cat stays on screen, dancing to your track’s tempo.</p>
+          <div class="transport" role="group" aria-label="Try Mono’s dance at different tempos" data-label="Mono’nun dansını farklı tempolarda dene">
+            <button type="button" class="play" aria-pressed="false" aria-label="Toggle Mono’s dance" data-label="Mono’nun dansını başlat veya durdur"><i aria-hidden="true"></i></button>
+            <button type="button" data-bpm="80" aria-pressed="false">80</button>
+            <button type="button" data-bpm="104" aria-pressed="true">104</button>
+            <button type="button" data-bpm="128" aria-pressed="false">128</button>
+            <span>BPM</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section work" aria-labelledby="work-title">
+      <div class="reveal">
+        <h2 id="work-title" data-tr="Pilot’un arkasındaki emek">The work behind Pilot</h2>
+        <dl class="stats">
+          <div><dt data-tr="Otomatik test">Automated tests</dt><dd>349</dd></div>
+          <div><dt data-tr="Ses mühendisliği kılavuzu">Engineering guides</dt><dd>39</dd></div>
+          <div><dt data-tr="Arayüz dili">Interface languages</dt><dd>11</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="requirements" class="wrap section" aria-labelledby="req-title">
+      <div class="columns reveal">
+        <div>
+          <h2 id="req-title" data-tr="Neler gerekiyor?">What you need</h2>
+          <p class="lead" data-tr="Pilot hâlâ test aşamasında. Şimdilik .NET 10 SDK ile kaynak koddan derleyebilirsin.">Pilot is in active testing. For now, build it from source with the .NET 10 SDK.</p>
+          <a class="text-link build" href="https://github.com/dnzhanozgn/overtonepilot#getting-started" data-tr="GitHub’da kurulum adımları">Build instructions on GitHub</a>
+        </div>
+        <div>
+          <dl class="requirements">
+            <div><dt data-tr="İşletim sistemi">OS</dt><dd data-tr="Windows 10 veya 11, x64">Windows 10 or 11, x64</dd></div>
+            <div><dt>DAW</dt><dd>Ableton Live 12 Suite
+              <a class="text-link live11" href="mailto:contact@beyondiqlabs.com?subject=Overtone%20Pilot%20%E2%80%94%20Live%2011%20Suite" data-tr="Live 11 Suite mi kullanıyorsun? Bana yaz.">Using Live 11 Suite? Email me.</a>
+              <small data-tr="Bazı özellikler Live 12 gerektirir.">Some features require Live 12.</small>
+            </dd></div>
+            <div><dt data-tr="Bağlantı">Connection</dt><dd><a class="text-link" href="https://github.com/wstierhout/ableton-live-mcp">AbletonMCP 2.0.1</a><small data-tr="Sunucu ve Control Surface">Server and Control Surface</small></dd></div>
+            <div><dt data-tr="API anahtarı">API key</dt><dd data-tr="Kendi Claude API anahtarın">Your own Claude API key</dd></div>
+            <div><dt data-tr="İsteğe bağlı">Optional</dt><dd><span data-tr="Dinleme için Gemini API anahtarı">Gemini API key for listening</span><br><span data-tr="Ses üretimi için Suno Pro veya Premier">Suno Pro or Premier for audio generation</span></dd></div>
+          </dl>
+          <p class="fine" data-tr="API kullanımını ilgili sağlayıcı sana faturalandırır.">Each provider bills you for your API usage.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section contribute" id="contribute" aria-labelledby="contribute-title">
+      <div class="reveal">
+        <h2 id="contribute-title" data-tr="Pilot’a katkı ver.">Contribute to Pilot.</h2>
+        <p class="lead" data-tr="Pilot açık kaynak. Kod yazabilir, çeviri yapabilir, hata bildirebilir ya da stüdyoda öğrendiklerini kılavuzlara ekleyebilirsin.">Pilot is open source. Contribute code, translate a guide, report a bug or share a mixing technique you’ve learned in the studio.</p>
+        <div class="actions">
+          <a class="button" id="guide" href="https://github.com/dnzhanozgn/overtonepilot/blob/main/CONTRIBUTING.md" data-tr="GitHub’da katkı ver">Contribute on GitHub</a>
+          <a class="button" href="https://discord.gg/TgUDGkwETA" data-tr="Discord’a katıl">Join us on Discord</a>
+        </div>
+        <a class="text-link email" href="mailto:contact@beyondiqlabs.com">contact@beyondiqlabs.com</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <div class="footer-row">
+      <div><a href="#top"><img src="./assets/favicon.svg" alt="Overtone Pilot" width="32" height="32"></a><span data-tr="BeyondIQ Labs tarafından geliştiriliyor.">Developed by BeyondIQ Labs.</span></div>
+      <div>
+        <a href="https://github.com/dnzhanozgn/overtonepilot/blob/main/LICENSE" data-tr="MIT lisansı">MIT License</a>
+        <a href="https://github.com/dnzhanozgn/overtonepilot">GitHub</a>
+        <a href="https://discord.gg/TgUDGkwETA">Discord</a>
+      </div>
+    </div>
+    <p data-tr="Bağımsız bir projedir. Ableton, Anthropic, Google veya Suno ile bağlantısı yoktur.">Independent project. Not affiliated with Ableton, Anthropic, Google or Suno.</p>
+  </footer>
+</body>
+</html>
