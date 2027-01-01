@@ -64,6 +64,7 @@ public sealed class LiveReads(LiveGateway live, HandleBook handles, DeviceCatalo
                 if (handles.Resolve(s) is { } h) a[k] = h.Value;
                 else if (HandleBook.IsPath(s)) throw new InvalidOperationException(L.F("action.badHandle", "file"));
             }
+        SchemaCheck.FillMaster(d, a);
         var r = await live.ReadRawAsync(tool, a, ct).ConfigureAwait(false);
         var text = handles.Mask(r)!.ToJsonString(Json);
         return text.Length <= MaxChars ? text : text[..MaxChars] + $"\n… kesildi, toplam {text.Length} karakter. Aralığı veya sorguyu daralt.";

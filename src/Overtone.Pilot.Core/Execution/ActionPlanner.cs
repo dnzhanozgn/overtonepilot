@@ -68,6 +68,7 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
         a.Remove("expected_track_id");
         foreach (var k in Private(d.Tool)) a.Remove(k);
         if (ActionCatalog.Blocked(d.Tool, a, session, live.Tools) is { } why) throw new Rejected(why);
+        SchemaCheck.FillMaster(live.Tools[d.Tool], a);
         SchemaCheck.Validate(live.Tools[d.Tool], a);
         string? noName = null;
         if (d.Tool == "create_locator" && LiveGateway.S(a["name"]) is { Length: > 0 } cue && !ActionCatalog.NamesLocators(session)) { noName = L.F("action.locatorUnnamed", cue); a.Remove("name"); }

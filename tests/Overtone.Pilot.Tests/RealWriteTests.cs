@@ -14,13 +14,13 @@ public sealed class LiveWriteFactAttribute : FactAttribute
 }
 
 /// <summary>
-/// Gerçek Live'da yazma denemesi. Set boş ve kaydedilmemiş değilse hiçbir şey yazmaz; yalnız kendi eklediği kanalda çalışır,
-/// çalma ve kayıt başlatmaz, sonunda her şeyi Pilot'un kendi geri almasıyla kaldırır.
+/// Gerçek Live'da yazma denemesi. Yalnız "Pilot Deneme" adlı boş sette yazar; <see cref="TestSetGuard"/> bunu her yazmada yeniden denetler.
+/// Çalma ve kayıt başlatmaz, sonunda her şeyi Pilot'un kendi geri almasıyla kaldırır.
 /// </summary>
 [Trait("Kategori", "GercekLiveYazma")]
 public sealed class RealWriteTests(ITestOutputHelper output) : IAsyncLifetime
 {
-    private readonly LiveConnection _c = new(async (p, ct) => new BridgedHost(await McpProcessHost.StartAsync(p, new PilotLog(null), ct), new PilotBridge(PilotBridge.DefaultStateFile)), () => LiveInstallation.FindServer(null), new PilotLog(null));
+    private readonly LiveConnection _c = new(async (p, ct) => new GuardedHost(new BridgedHost(await McpProcessHost.StartAsync(p, new PilotLog(null), ct), new PilotBridge(PilotBridge.DefaultStateFile))), () => LiveInstallation.FindServer(null), new PilotLog(null));
     private readonly LockBook _locks = new();
     private readonly StopGate _stop = new();
     private readonly List<string> _batches = [];
@@ -50,7 +50,7 @@ public sealed class RealWriteTests(ITestOutputHelper output) : IAsyncLifetime
     {
         var s = await _g.GetSessionAsync(default);
         var n = await _g.GetSnapshotAsync(default);
-        if (!string.IsNullOrEmpty(s.FilePath) || !string.IsNullOrEmpty(s.SetName)) return "Set kaydedilmiş bir proje; yazılmadı.";
+        if (!TestSetGuard.IsTestSet(s.FilePath)) return $"Açık set \"{TestSetGuard.SetName}\" değil; yazılmadı.";
         if (s.IsPlaying || s.RecordMode) return "Transport çalışıyor; yazılmadı.";
         if (s.MasterDevices.Count > 0 || n.Tracks.Any(t => t.SessionClips > 0 || t.Devices.Count > 0)) return "Set boş değil; yazılmadı.";
         foreach (var t in n.Tracks) if ((await _g.GetArrangementAsync(t.Index, default)).Count > 0) return "Arrangement boş değil; yazılmadı.";
@@ -169,6 +169,76 @@ public sealed class RealWriteTests(ITestOutputHelper output) : IAsyncLifetime
         Assert.Equal(id, (await _g.GetSnapshotAsync(default)).Tracks[at].Id);
         Assert.True(await UndoAsync("plan"));
     });
+
+    private async Task<JsonArray> DevicesAsync(JsonObject target) => (JsonArray)(await _g.ReadRawAsync("get_track_info", target, default))["devices"]!;
+
+    /// <summary>Kullanıcı planı okurken Live tarayıcı adresini unutur (60 sn). Plan yine de yarıda kalmamalı.</summary>
+    [LiveWriteFact]
+    public Task Bir_dakikadan_gec_onaylanan_plan_cihazi_yine_yukler() => WithCleanupAsync(async () =>
+    {
+        var at = (await _g.GetSnapshotAsync(default)).Tracks.Count;
+        await ApplyAsync("kanal", A("create_track", """{"kind":"audio","name":"Pilot Deneme"}"""));
+        var (steps, issues) = await _planner.BuildAsync(
+            [
+                A("load_browser_item", $$"""{"uri":"device:EQ Eight","track_index":{{at}}}"""),
+                A("set_device_parameter", $$"""{"track_index":{{at}},"device_index":0,"values":{"1 Filter On A":1,"1 Frequency A":"150 Hz"} }"""),
+            ], await _g.GetSessionAsync(default), await _g.GetSnapshotAsync(default), default);
+        Assert.True(issues.Count == 0, string.Join("; ", issues));
+        var context = await ContextAsync();
+        await Task.Delay(TimeSpan.FromSeconds(65));
+        _batches.Add("geç");
+        var results = await _runner.ApplyAsync("geç", "Deneme", context, steps, null, default);
+        foreach (var r in results) output.WriteLine($"geç: {r.Step.Title} | {r.Step.Detail} → {r.Outcome} {r.Message}");
+        Assert.Equal(2, results.Count);
+        Assert.All(results, r => Assert.Equal(ActionOutcome.Verified, r.Outcome));
+        foreach (var b in new[] { "geç", "kanal" }) Assert.True(await UndoAsync(b), b);
+    });
+
+    [LiveWriteFact]
+    public Task Mastering_zinciri_master_kanalina_kurulur_ve_geri_alinir() => WithCleanupAsync(async () =>
+    {
+        string[] chain = ["EQ Eight", "Glue Compressor", "Limiter"];
+        await ApplyAsync("master", [.. chain.Select(n => A("insert_device", new JsonObject { ["device_name"] = n, ["track_type"] = "master" }.ToJsonString()))]);
+        Assert.Equal(chain, (await DevicesAsync(new() { ["track_type"] = "master" })).Select(d => LiveGateway.S(d!["name"])));
+        await ApplyAsync("master ayarı", A("set_device_parameter", """{"track_type":"master","device_index":0,"values":{"1 Filter On A":1,"1 Frequency A":"30 Hz"} }"""));
+        foreach (var b in new[] { "master ayarı", "master" }) Assert.True(await UndoAsync(b), b);
+    });
+
+    /// <summary>Live'ın kendi kitaplığından bir ses dosyası: ses kanalında plan reddedilir, MIDI kanalında Simpler olur.</summary>
+    [LiveWriteFact]
+    public Task Ses_dosyasi_ses_kanalinda_reddedilir_MIDI_kanalinda_Simpler_olur() => WithCleanupAsync(async () =>
+    {
+        var (uri, name) = FirstSample(_handles.Mask(await _g.ReadRawAsync("search_browser", new() { ["query"] = "kick", ["category"] = "samples", ["max_results"] = 50 }, default)));
+        output.WriteLine($"örnek: {name}");
+        var n = await _g.GetSnapshotAsync(default);
+        var (steps, issues) = await _planner.BuildAsync([A("load_browser_item", new JsonObject { ["uri"] = uri, ["track_index"] = n.Tracks.First(t => t.Type == "audio").Index }.ToJsonString())], await _g.GetSessionAsync(default), n, default);
+        output.WriteLine(string.Join("; ", issues));
+        Assert.Single(issues);
+        Assert.Empty(steps);
+
+        var at = n.Tracks.Count;
+        await ApplyAsync("örnek",
+            A("create_track", """{"kind":"midi","name":"Pilot Deneme"}"""),
+            A("load_browser_item", new JsonObject { ["uri"] = uri, ["track_index"] = at }.ToJsonString()),
+            A("write_clip_notation", $$"""{"track_index":{{at}},"clip_index":0,"notation":"1|1 C3","length":4}"""));
+        output.WriteLine((await DevicesAsync(new() { ["track_index"] = at })).ToJsonString());
+        Assert.Single((await DevicesAsync(new() { ["track_index"] = at })));
+        Assert.True(await UndoAsync("örnek"));
+    });
+
+    /// <summary>Tarayıcı aramasının sonucundaki ilk ses dosyası.</summary>
+    internal static (string Uri, string Name) FirstSample(JsonNode? found)
+    {
+        var o = Nodes(found).OfType<JsonObject>().First(o => LiveGateway.S(o["uri"]) is not null && HandleBook.IsSample(LiveGateway.S(o["name"]) ?? ""));
+        return (LiveGateway.S(o["uri"])!, LiveGateway.S(o["name"])!);
+    }
+
+    private static IEnumerable<JsonNode> Nodes(JsonNode? n) => n switch
+    {
+        JsonObject o => o.SelectMany(x => Nodes(x.Value)).Prepend(o),
+        JsonArray a => a.SelectMany(Nodes).Prepend(a),
+        _ => [],
+    };
 
     /// <summary>Köprü, setin var olan boş kanallarında: ses ve MIDI klibini çoğaltır, taşır, susturur, warp'ını ve notalarını düzenler; locator'ları dener.</summary>
     [LiveWriteFact]

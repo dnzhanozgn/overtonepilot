@@ -18,6 +18,12 @@ public static class SchemaCheck
         }
     }
 
+    /// <summary>Master'ın kanal numarası yoktur, ama bazı araçlar yine de ister ve değerini kullanmaz.</summary>
+    public static void FillMaster(ToolDefinition tool, JsonObject args)
+    {
+        if (args["track_type"]?.ToString() == "master" && args["track_index"] is null && tool.InputSchema["required"] is JsonArray r && r.Any(x => (string?)x == "track_index")) args["track_index"] = 0;
+    }
+
     private static bool Matches(JsonObject schema, JsonNode? value)
     {
         if (schema["anyOf"] is JsonArray any) return any.OfType<JsonObject>().Any(s => Matches(s, value));

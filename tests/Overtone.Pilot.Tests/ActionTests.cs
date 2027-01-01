@@ -200,6 +200,33 @@ public sealed class ActionTests : IDisposable
         Assert.Empty(_live.Master.Devices);
     }
 
+    /// <summary>Master'ın kanal numarası yoktur; model yazmasa da plan kurulur ve cihazlar master'a girer.</summary>
+    [Fact]
+    public async Task Mastera_kanal_numarasi_yazilmadan_cihaz_eklenir_ayarlanir_ve_okunur()
+    {
+        _live.LiveVersion = "12.4.17";
+        var (steps, issues) = await Plan(
+            A("insert_device", """{"device_name":"Glue Compressor","track_type":"master"}"""),
+            A("insert_device", """{"device_name":"Limiter","track_type":"master"}"""),
+            A("set_device_parameter", """{"track_type":"master","device_index":1,"values":{"Ceiling":"-1.00 dB"}}"""));
+        Assert.Empty(issues);
+        Assert.Contains("Master", steps[0].Title);
+        var first = _live.Tracks[0].Devices.Count;
+        Assert.All(await Apply(steps), x => Assert.Equal(ActionOutcome.Verified, x.Outcome));
+        Assert.Equal(["Glue Compressor", "Limiter"], _live.Master.Devices.Select(d => d.Name));
+        Assert.Equal(first, _live.Tracks[0].Devices.Count);
+        Assert.Contains("Ceiling", await new LiveReads(_g, _handles, new(_g)).ReadAsync("get_device_parameters", """{"track_type":"master","device_index":1}""", default));
+        Assert.All(await _runner.UndoAsync("p", default), x => Assert.True(x.Restored, x.Message));
+        Assert.Empty(_live.Master.Devices);
+    }
+
+    [Fact]
+    public async Task Normal_kanalda_kanal_numarasi_eksikse_plan_reddedilir()
+    {
+        _live.LiveVersion = "12.4.17";
+        Assert.Contains("track_index", Assert.Single((await Plan(A("insert_device", """{"device_name":"Limiter"}"""))).Issues).Reason);
+    }
+
     [Fact]
     public async Task Yuklenen_cihaz_beklenen_sirada_degilse_ayari_yazilmaz()
     {

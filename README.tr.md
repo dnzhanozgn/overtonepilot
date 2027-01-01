@@ -212,6 +212,8 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 
 Betik testleri çalıştırır ve paketi `publish\win-x64` klasörüne üretir. `-SkipTests` yalnız paketler, `-Zip` paylaşılacak ZIP dosyasını da üretir. `v0.2.24` gibi bir etiket gönderilince GitHub aynı betikle paketi derleyip Releases sayfasına koyar. `-Live`, açık Live setini salt okunur sınayan testi de ekler.
 
+Yeni sürümden önce gerçek Live'da yazma denemesi: Live'da boş bir set açıp `Pilot Deneme` adıyla kaydet, sonra `.\build.ps1 -LiveYazma` çalıştır. Deneme kanal, cihaz, klip, aranjman ve mastering zinciri kurup hepsini geri alır. Her yazmadan önce açık set yeniden okunur; adı `Pilot Deneme` değilse hiçbir şey yazılmaz. Çalma, kayıt ve kaydetme kapalıdır.
+
 ## Testler
 
 | Grup | Ne sınar | Nasıl çalışır |
@@ -220,7 +222,7 @@ Betik testleri çalıştırır ve paketi `publish\win-x64` klasörüne üretir. 
 | `Kitaplik` | Gerçek kitaplıkta 40 İngilizce ve Türkçe soruyla aramanın doğru yeri bulması | `OVERTONE_BOOKS=<books.json bulunan klasör>` |
 | `YerelWav` | Sessiz, mono, farklı seviyeli ve uzun dosya ölçümü | Kurulu sunucu, Live'a çağrı yok |
 | `GercekLive` | Açık setin salt okunur incelemesi | `OVERTONE_LIVE=1` |
-| `GercekLiveYazma` | Boş ve kaydedilmemiş sette kanal, cihaz, klip ve aranjman yazıp hepsini geri alma. Set boş değilse yazmaz | `OVERTONE_LIVE_WRITE=<günlük klasörü>` |
+| `GercekLiveYazma` | Yalnız `Pilot Deneme` adlı boş sette kanal, cihaz, klip, aranjman ve mastering zinciri yazıp hepsini geri alma | `build.ps1 -LiveYazma` |
 | `GercekEkran` | Test penceresinden tek kare ve tek tıklama | `OVERTONE_SCREEN=1`, kısa süre fareyi kullanır |
 
 ## Klasörler
@@ -238,7 +240,7 @@ Pilot basit bir istekle başladı: hazır beat basan bir robot değil, odada ger
 
 Bugüne kadar içine girenler:
 
-- **363 otomatik test** ve köprü için 14 test daha: yinelenen kanal adları, kilitli hedefler, yarım kalan planlar, zaman aşımı, seçici geri alma.
+- **378 otomatik test** ve köprü için 14 test daha: yinelenen kanal adları, kilitli hedefler, yarım kalan planlar, zaman aşımı, seçici geri alma.
 - Uygulama, köprü ve testlerle birlikte **yaklaşık 19 bin satır** kod.
 - Kick ve bastan faza, groove'dan mastering'e **39 uzmanlık kılavuzu**.
 - **11 arayüz dili.**
