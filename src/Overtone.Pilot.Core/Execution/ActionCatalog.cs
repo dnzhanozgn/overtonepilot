@@ -118,6 +118,8 @@ public static class ActionCatalog
         var all = options.Distinct().ToList();
         static string Bare(string s) => s.TrimStart("0123456789".ToCharArray()) is ['-' or ' ', .. var rest] && s.Length > 0 && char.IsDigit(s[0]) ? rest.Trim() : s.Trim();
         if (all.Contains(wanted)) return wanted;
+        // Ana çıkışın adı Live 11'de Master, Live 12'de Main.
+        if (wanted.Trim().ToLowerInvariant() is "master" or "main" && all.Where(o => o is "Master" or "Main").ToList() is [var main]) return main;
         foreach (var by in new Func<string, bool>[] { o => o.Equals(wanted.Trim(), StringComparison.OrdinalIgnoreCase), o => Bare(o).Equals(Bare(wanted), StringComparison.OrdinalIgnoreCase) })
             if (all.Where(by).ToList() is { Count: > 0 } hit) return hit.Count == 1 ? hit[0] : null;
         return null;

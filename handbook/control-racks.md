@@ -9,7 +9,7 @@ Addresses: device_index is the rack in the track. chain_index is the chain and c
 
 A parallel chain:
 1. insert_device "Audio Effect Rack" on the track.
-2. insert_rack_chain twice, named Dry and Wet. Whether a new empty rack already holds a chain depends on the version, so for exact numbers finish this stage first, read the rack, and fill it in the next stage.
+2. insert_rack_chain twice, named Dry and Wet. A new rack from insert_device starts without chains, so these become chain 0 and 1 and one plan can do it all. In the user's own rack, read the count first.
 3. insert_device with rack_index and chain_index puts a device into that chain. Leave the dry chain empty or give it a Utility only.
 4. Blend with a Utility at the end of the wet chain, starting 10-12 dB down.
 

@@ -67,8 +67,13 @@ public sealed class RealWriteTests(ITestOutputHelper output) : IAsyncLifetime
         output.WriteLine($"çalma çizgisi: {o["current_song_time"]}");
         foreach (var k in new[] { "can_undo", "can_redo", "song_length", "current_song_time" }) o.Remove(k);
         var state = new ActionState(_g);
-        var text = o.ToJsonString() + "\n" + (await _g.ReadRawAsync("get_track_info", new() { ["track_type"] = "return" }, default)).ToJsonString();
-        foreach (var t in (await _g.GetSnapshotAsync(default)).Tracks) text += $"\n{t.Id} {t.Name} {t.Muted} {await state.FingerprintAsync(t.Index, default)}";
+        var text = o.ToJsonString();
+        for (var i = 0; i < (await _g.GetSnapshotAsync(default)).Returns.Count; i++) text += "\n" + (await _g.ReadRawAsync("get_track_info", new() { ["track_type"] = "return", ["track_index"] = i }, default)).ToJsonString();
+        foreach (var t in (await _g.GetSnapshotAsync(default)).Tracks)
+        {
+            var way = (await _g.ReadRawAsync("get_track_info", new() { ["track_index"] = t.Index, ["include_routing"] = true }, default))["routing"]!;
+            text += $"\n{t.Id} {t.Name} {t.Muted} {way["monitoring"]} {string.Join(" / ", new[] { "input_routing_type", "input_routing_channel", "output_routing_type", "output_routing_channel" }.Select(k => way[k]?["display_name"]))} {await state.FingerprintAsync(t.Index, default)}";
+        }
         return text;
     }
 
@@ -172,6 +177,101 @@ public sealed class RealWriteTests(ITestOutputHelper output) : IAsyncLifetime
         finally { await _g.SetTrackAsync(at, id, "pan", 0.0, default); }
         Assert.Equal(id, (await _g.GetSnapshotAsync(default)).Tracks[at].Id);
         Assert.True(await UndoAsync("plan"));
+    });
+
+    [LiveWriteFact]
+    public Task Return_cihazi_ve_gonderimiyle_kurulur_ve_geri_alinir() => WithCleanupAsync(async () =>
+    {
+        var n = await _g.GetSnapshotAsync(default);
+        var (at, r) = (n.Tracks.Count, n.Returns.Count);
+        await ApplyAsync("return",
+            A("create_track", """{"kind":"midi","name":"Pilot Deneme"}"""),
+            A("create_track", """{"kind":"return","name":"Oda"}"""),
+            A("insert_device", $$"""{"track_type":"return","track_index":{{r}},"device_name":"Reverb"}"""),
+            A("set_device_parameter", $$"""{"track_type":"return","track_index":{{r}},"device_index":0,"values":{"Dry/Wet":"100 %"} }"""),
+            A("set_track_settings", $$"""{"track_index":{{at}},"sends":{"{{r}}":0.4} }"""),
+            A("set_track_settings", $$"""{"track_index":0,"sends":{"{{r}}":0.3} }"""));
+        output.WriteLine(string.Join(", ", (await _g.GetSnapshotAsync(default)).Returns));
+        Assert.True(await UndoAsync("return"));
+        Assert.Equal(r, (await _g.GetSnapshotAsync(default)).Returns.Count);
+    });
+
+    [LiveWriteFact]
+    public Task Sidechain_ve_bus_yonlendirmesi_kurulur_ve_geri_alinir() => WithCleanupAsync(async () =>
+    {
+        var at = (await _g.GetSnapshotAsync(default)).Tracks.Count;
+        string Side(string field, string name) => $$"""{"track_index":{{at + 1}},"device_index":0,"field":"{{field}}","display_name":"{{name}}"}""";
+        await ApplyAsync("sidechain",
+            A("create_track", """{"kind":"midi","name":"Deneme Kick"}"""), A("insert_device", $$"""{"track_index":{{at}},"device_name":"Drift"}"""), A("create_track", """{"kind":"midi","name":"Deneme Bas"}"""), A("create_track", """{"kind":"audio","name":"Deneme Bus"}"""),
+            A("insert_device", $$"""{"track_index":{{at + 1}},"device_name":"Compressor"}"""),
+            A("set_device_routing", Side("input_routing_type", "Deneme Kick")), A("set_device_routing", Side("input_routing_channel", "Pre FX")),
+            A("set_track_settings", $$"""{"track_index":{{at + 2}},"monitoring":0}"""),
+            A("set_track_settings", $$"""{"track_index":{{at}},"output_routing_type":"Deneme Bus"}"""));
+        output.WriteLine((await _g.ReadRawAsync("get_device_routing", new() { ["track_index"] = at + 1, ["device_index"] = 0 }, default)).ToJsonString());
+        // Var olan bağlantıyı değiştirmek: eskisine dönmeli.
+        await ApplyAsync("kaynak", A("set_device_routing", Side("input_routing_type", "Deneme Bus")), A("set_device_routing", Side("input_routing_channel", "Post FX")));
+        await ApplyAsync("çıkış", A("set_track_settings", $$"""{"track_index":{{at}},"output_routing_type":"Sends Only"}"""));
+        foreach (var b in new[] { "çıkış", "kaynak", "sidechain" }) Assert.True(await UndoAsync(b), b);
+
+        // Setin var olan ses kanalı yeni bus'a ve yeni kaynağa bağlanır. Geri alınca eski çıkışına dönmeli, "Sends Only"da susmamalı.
+        var old = (await _g.GetSnapshotAsync(default)).Tracks.First(t => t.Type == "audio").Index;
+        await ApplyAsync("var olan",
+            A("create_track", """{"kind":"midi","name":"Deneme Kick"}"""), A("insert_device", $$"""{"track_index":{{at}},"device_name":"Drift"}"""), A("create_track", """{"kind":"audio","name":"Deneme Bus"}"""),
+            A("set_track_settings", $$"""{"track_index":{{old}},"output_routing_type":"Deneme Bus"}"""),
+            A("insert_device", $$"""{"track_index":{{old}},"device_name":"Compressor"}"""),
+            A("set_device_routing", $$"""{"track_index":{{old}},"device_index":0,"field":"input_routing_type","display_name":"Deneme Kick"}"""));
+        Assert.True(await UndoAsync("var olan"));
+        Assert.Equal("Main", LiveGateway.S((await _g.ReadRawAsync("get_track_info", new() { ["track_index"] = old, ["include_routing"] = true }, default))["routing"]!["output_routing_type"]!["display_name"]));
+    });
+
+    [LiveWriteFact]
+    public Task Otomasyon_yazilir_okunur_temizlenir_ve_klip_yerlesir() => WithCleanupAsync(async () =>
+    {
+        var at = (await _g.GetSnapshotAsync(default)).Tracks.Count;
+        await ApplyAsync("kanal", A("create_track", """{"kind":"midi","name":"Pilot Deneme"}"""), A("insert_device", $$"""{"track_index":{{at}},"device_name":"Auto Filter"}"""), A("write_clip_notation", $$"""{"track_index":{{at}},"clip_index":0,"notation":"1|1 C3","length":16}"""));
+        var hz = (await _g.GetDeviceParametersAsync(at, 0, null, default)).Parameters.First(x => x is { Enabled: true, Quantized: false } && x.Name.Contains("Freq"));
+        string Line(double from, double to) => new JsonObject { ["track_index"] = at, ["clip_index"] = 0, ["device_index"] = 0, ["parameter"] = hz.Name, ["mode"] = "ramp", ["step_length"] = 0.125, ["points"] = new JsonArray(new JsonObject { ["time"] = 0.01, ["value"] = hz.Min + (hz.Max - hz.Min) * from }, new JsonObject { ["time"] = 16, ["value"] = hz.Min + (hz.Max - hz.Min) * to }) }.ToJsonString();
+        await ApplyAsync("otomasyon", A("write_automation", Line(0.2, 0.9)));
+        Assert.True(await UndoAsync("otomasyon"));
+        await ApplyAsync("yeniden", A("write_automation", Line(0.3, 0.8)));
+        await ApplyAsync("üstüne", A("write_automation", Line(0.9, 0.1)));
+        var (steps, issues) = await _planner.BuildAsync([A("duplicate_to_arrangement", $$"""{"track_index":{{at}},"clip_index":0,"destination_time":32}""")], await _g.GetSessionAsync(default), await _g.GetSnapshotAsync(default), default);
+        Assert.Empty(issues);
+        await ApplyAsync("yerleştir", A("duplicate_to_arrangement", $$"""{"track_index":{{at}},"clip_index":0,"destination_time":32}"""));
+        var now = (await _g.GetDeviceParametersAsync(at, 0, hz.Name, default)).Parameters.First(x => x.Name == hz.Name);
+        output.WriteLine($"uyarı: {steps[0].Warning}; yerleştikten sonra {hz.Name} otomasyon durumu {now.AutomationState}");
+        // Otomasyonu değiştirilmiş kanal silinmez diye korunabilir; bu yüzden önce klip ve otomasyon kalkar.
+        Assert.True(await UndoAsync("yerleştir"));
+        output.WriteLine("geride kalan: " + string.Join(", ", _runner.LeftBehind));
+        Assert.Contains(hz.Name, Assert.Single(_runner.LeftBehind));
+        async Task<int> State() => (await _g.GetDeviceParametersAsync(at, 0, hz.Name, default)).Parameters.First(x => x.Name == hz.Name).AutomationState;
+        output.WriteLine($"klip geri alınınca otomasyon durumu {await State()}");
+        await ApplyAsync("temizle", A("clear_automation", new JsonObject { ["track_index"] = at, ["clip_index"] = 0, ["device_index"] = 0, ["parameter"] = hz.Name }.ToJsonString()));
+        output.WriteLine($"Session çizgisi de silinince {await State()}");
+        Assert.True(await UndoAsync("kanal"));
+    });
+
+    [LiveWriteFact]
+    public Task Rack_kurulur_doldurulur_cihaz_tasinir_ve_geri_alinir() => WithCleanupAsync(async () =>
+    {
+        var at = (await _g.GetSnapshotAsync(default)).Tracks.Count;
+        async Task<string> Rack(int device) => (await _g.ReadRawAsync("get_rack_info", new() { ["track_index"] = at, ["device_index"] = device }, default)).ToJsonString();
+        await ApplyAsync("rack", A("create_track", """{"kind":"audio","name":"Pilot Deneme"}"""), A("insert_device", $$"""{"track_index":{{at}},"device_name":"Utility"}"""), A("insert_device", $$"""{"track_index":{{at}},"device_name":"Audio Effect Rack"}"""));
+        output.WriteLine("boş rack: " + await Rack(1));
+        await ApplyAsync("zincir", A("insert_rack_chain", $$"""{"track_index":{{at}},"device_index":1,"name":"Dry"}"""), A("insert_rack_chain", $$"""{"track_index":{{at}},"device_index":1,"name":"Wet"}"""));
+        var chains = (JsonArray)JsonNode.Parse(await Rack(1))!["chains"]!;
+        await ApplyAsync("iç", A("insert_device", $$"""{"track_index":{{at}},"rack_index":1,"chain_index":{{chains.Count - 1}},"device_name":"Saturator"}"""));
+        output.WriteLine("dolu rack: " + await Rack(1));
+        await ApplyAsync("iç ayar", A("set_device_parameter", $$"""{"track_index":{{at}},"device_index":1,"chain_index":{{chains.Count - 1}},"chain_device_index":0,"values":{"Dry/Wet":"50 %"} }"""));
+        Assert.True(await UndoAsync("iç ayar"));
+        await ApplyAsync("taşı", A("move_device", $$"""{"src_track_index":{{at}},"src_device_index":1,"dst_track_index":{{at}},"dst_device_index":0}"""));
+        Assert.True(await UndoAsync("taşı"));
+        await ApplyAsync("sona", A("move_device", $$"""{"src_track_index":{{at}},"src_device_index":0,"dst_track_index":{{at}},"dst_device_index":-1}"""));
+        Assert.True(await UndoAsync("sona"));
+        Assert.True(await UndoAsync("rack"));
+        // Aynı iş tek planda: kanal, rack, zincirler ve içindeki cihaz birlikte kalkar.
+        await ApplyAsync("tek", A("create_track", """{"kind":"audio","name":"Pilot Deneme"}"""), A("insert_device", $$"""{"track_index":{{at}},"device_name":"Audio Effect Rack"}"""), A("insert_rack_chain", $$"""{"track_index":{{at}},"device_index":0,"name":"Wet"}"""), A("insert_device", $$"""{"track_index":{{at}},"rack_index":0,"chain_index":0,"device_name":"Saturator"}"""));
+        Assert.True(await UndoAsync("tek"));
     });
 
     private async Task<JsonArray> DevicesAsync(JsonObject target) => (JsonArray)(await _g.ReadRawAsync("get_track_info", target, default))["devices"]!;

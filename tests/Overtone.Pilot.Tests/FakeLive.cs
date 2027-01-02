@@ -177,11 +177,20 @@ public sealed class FakeLive : IToolClient
                 pads[hit] = (pads[hit].Note, (string?)a["name"] ?? pads[hit].Name, (bool?)a["mute"] ?? pads[hit].Mute);
                 return null;
             case "create_track":
-                var made = new FakeTrack(_nextId++, (string?)a["name"] ?? "MIDI") { Volume = 0.85 };
+                var made = new FakeTrack(_nextId++, (string?)a["name"] ?? "MIDI") { Volume = 0.85, Type = (string?)a["kind"] ?? "midi" };
                 var at = (int?)a["index"] ?? -1;
                 Tracks.Insert(at < 0 ? Tracks.Count : at, made);
                 return null;
-            case "delete_track": Tracks.Remove(t); return null;
+            case "delete_track":
+                // Gerçek Live gibi: silinen kanala bağlı çıkışlar "Sends Only", yan zincirler "No Input" olur.
+                var lost = $"{Tracks.IndexOf(t) + 1}-{t.Name}";
+                Tracks.Remove(t);
+                foreach (var each in Tracks)
+                {
+                    if (each.OutputType == lost) each.OutputType = "Sends Only";
+                    foreach (var fx in each.Devices) if (fx.Input?.Type == lost) fx.Input = ("No Input", "");
+                }
+                return null;
             case "delete_device": t.Devices.RemoveAt((int)a["device_index"]!); return null;
             case "insert_device":
                 var spot = (int?)a["device_index"] ?? -1;
@@ -212,6 +221,8 @@ public sealed class FakeLive : IToolClient
                 var start = N(a["destination_time"]);
                 t.Clips.RemoveAll(x => x.Start < start + c.Length && x.End > start);
                 t.Clips.Add((c.Name, start, start + c.Length));
+                // Gerçek Live gibi: klipteki çizgi kanalın Arrangement otomasyonuna yazılır ve klip silinse de kalır.
+                foreach (var key in c.Envelopes.Keys.Select(k => k.Split(':', 2))) t.Devices[int.Parse(key[0])].Parameters.First(q => q.Name == key[1]).Automation = 1;
                 SongTime = start;
                 return null;
             case "transport" when (string?)a["action"] == "stop": Playing = false; return null;
@@ -259,7 +270,7 @@ public sealed class FakeLive : IToolClient
     private FakeTrack On(JsonObject a, string side = "") => (string?)a[side + "track_type"] != "master" && a[side + "track_index"] is { } i ? ((string?)a[side + "track_type"] == "return" ? Returns : Tracks)[(int)i!] : Master;
 
     /// <summary>Live'ın yönlendirme menülerindeki adlar; kanallar sıra numarasıyla yazılır.</summary>
-    private IEnumerable<string> Routable => Tracks.Select((t, i) => $"{i + 1}-{t.Name}");
+    private IEnumerable<string> Routable => Tracks.Select((t, i) => (t, i)).Where(x => x.t.Type != "midi" || x.t.Devices.Count > 0).Select(x => $"{x.i + 1}-{x.t.Name}");
     private static JsonArray Names(IEnumerable<string> names) => new([.. names.Select(n => (JsonNode)new JsonObject { ["display_name"] = n })]);
 
     private JsonObject Read(string tool, JsonObject a)
@@ -299,7 +310,7 @@ public sealed class FakeLive : IToolClient
                         ["monitoring"] = x.Monitoring, ["output_routing_type"] = new JsonObject { ["display_name"] = x.OutputType }, ["output_routing_channel"] = new JsonObject { ["display_name"] = x.OutputChannel },
                         ["available_output_routing_types"] = Names(["Master", "Sends Only", .. Routable]), ["available_output_routing_channels"] = Names(["Track In"]),
                     },
-                    ["name"] = x.Name, ["volume"] = x.Volume, ["panning"] = x.Pan, ["mute"] = x.Mute, ["arm"] = x.Arm, ["is_frozen"] = x.Frozen, ["group"] = new JsonObject { ["is_foldable"] = x.IsGroup }, ["sends"] = new JsonArray([.. x.Sends.Select(s => (JsonNode)s)]),
+                    ["name"] = x.Name, ["volume"] = x.Volume, ["panning"] = x.Pan, ["mute"] = x.Mute, ["arm"] = x.Arm, ["can_be_frozen"] = !Tracks.Any(o => o.Devices.Any(f => f.Input?.Type == $"{Tracks.IndexOf(x) + 1}-{x.Name}")), ["is_frozen"] = x.Frozen, ["group"] = new JsonObject { ["is_foldable"] = x.IsGroup }, ["sends"] = new JsonArray([.. x.Sends.Select(s => (JsonNode)s)]),
                     ["clip_slots"] = new JsonArray([.. x.Slots.Keys.Order().Select(k => new JsonObject { ["index"] = k })]),
                     ["devices"] = new JsonArray([.. x.Devices.Select((d, i) => new JsonObject { ["index"] = i, ["name"] = d.Name, ["class_name"] = d.Name, ["type"] = "audio_effect" })]),
                 };

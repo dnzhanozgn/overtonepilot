@@ -172,7 +172,8 @@ public sealed class ActionState(LiveGateway live)
     public async Task<List<(string Name, double Start, double End)>> ArrangementAsync(int track, CancellationToken ct) =>
         [.. (await live.GetArrangementAsync(track, ct).ConfigureAwait(false)).Select(c => (c.Name, c.Start, c.End))];
 
-    private static readonly HashSet<string> Volatile = ["index", "playing_slot_index", "fired_slot_index", "is_playing", "is_recording", "playing_position", "meters", "slot_count", "empty_slots_omitted", "solo", "arm"];
+    // can_be_frozen ayar değil, Live'ın çıkarımıdır: kanal bir yan zincire kaynak olunca kendiliğinden değişir.
+    private static readonly HashSet<string> Volatile = ["index", "can_be_frozen", "playing_slot_index", "fired_slot_index", "is_playing", "is_recording", "playing_position", "meters", "slot_count", "empty_slots_omitted", "solo", "arm"];
 
     /// <summary>Kanalın içeriğinin özeti: ayarlar, cihaz değerleri, klipler ve notalar. Pilot'un bıraktığı hâl değişti mi diye bakılır.</summary>
     public async Task<string> FingerprintAsync(int track, CancellationToken ct)

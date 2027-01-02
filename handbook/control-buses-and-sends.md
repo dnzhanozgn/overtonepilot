@@ -26,6 +26,8 @@ Watch for:
 - Never route a track into itself or in a circle.
 - Solo on a source may also need the bus to be heard.
 
+A MIDI track can only go to an audio bus once it has an instrument.
+
 Routing names have to be ones that Live offers. get_track_info with include_routing lists them. The plain track name is enough when it is unique.
 
 Gain: several tracks add up. Start the bus at 0 dB and take level from the sources. 1-2 dB of glue on a drum bus is normal.

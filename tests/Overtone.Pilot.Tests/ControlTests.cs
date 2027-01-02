@@ -141,6 +141,51 @@ public sealed class ControlTests : IDisposable
         Assert.Contains("Sends Only", await Refused(A("set_track_settings", """{"track_index":0,"output_routing_type":"Yok"}""")));
     }
 
+    /// <summary>Gerçek Live'da görüldü: çalgısı olmayan MIDI kanalı ses kaynağı olarak listelenmez. Plan yarıda kalmak yerine baştan söylenir.</summary>
+    [Fact]
+    public async Task Calgisi_olmayan_midi_kanali_ses_kaynagi_olamaz()
+    {
+        var kick = A("create_track", """{"kind":"midi","name":"Yeni Kick"}""");
+        var drift = A("load_browser_item", """{"uri":"device:Drift","track_index":5}""");
+        var side = A("set_device_routing", """{"track_index":1,"device_index":1,"field":"input_routing_type","display_name":"Yeni Kick"}""");
+        Assert.Contains("Yeni Kick", await Refused(kick, Duck[0], side));
+        var bus = A("create_track", """{"kind":"audio","name":"Drum Bus"}""");
+        var send = A("set_track_settings", """{"track_index":5,"output_routing_type":"Drum Bus"}""");
+        Assert.Contains("Yeni Kick", await Refused(kick, bus, send));
+        await Works(await Good(kick, drift, bus, send, Duck[0], side));
+        Assert.Equal("6-Yeni Kick", _live.Tracks[1].Devices[1].Input!.Value.Type);
+        await _runner.UndoAsync("p", default);
+        Assert.Equal(5, _live.Tracks.Count);
+        // Live 12 ana çıkışa Main der.
+        Assert.Equal("Main", ActionCatalog.Pick(["Main", "Sends Only"], "Master"));
+    }
+
+    /// <summary>Gerçek Live'da görüldü: kaynağı ya da hedefi silinen bağlantı kendiliğinden değişir. Önce bağlantı eski yerine döner, sonra kanal silinir.</summary>
+    [Fact]
+    public async Task Var_olan_kanalin_yan_zinciri_yeni_kaynak_silinmeden_geri_doner()
+    {
+        await Works(await Good(Duck[0]));
+        var before = _live.Tracks[1].Devices[1].Input;
+        var s = await _g.GetSessionAsync(default);
+        var n = await _g.GetSnapshotAsync(default);
+        var steps = await Good(A("create_track", """{"kind":"midi","name":"Yeni Kick"}"""), A("load_browser_item", """{"uri":"device:Drift","track_index":5}"""), A("set_device_routing", """{"track_index":1,"device_index":1,"field":"input_routing_type","display_name":"Yeni Kick"}"""));
+        Assert.All(await _runner.ApplyAsync("yan", "Deneme", new(new(n.Scope, s.FilePath, s.SetName), [.. n.Tracks.Select(t => t.Id)]), steps, null, default), r => Assert.Equal(ActionOutcome.Verified, r.Outcome));
+        Assert.All(await _runner.UndoAsync("yan", default), u => Assert.True(u.Restored, u.Message));
+        Assert.Equal(before, _live.Tracks[1].Devices[1].Input);
+        Assert.Equal(5, _live.Tracks.Count);
+    }
+
+    [Fact]
+    public async Task Baska_kanalin_ses_gonderdigi_bus_silinmez()
+    {
+        await Works(await Good(A("create_track", """{"kind":"audio","name":"Drum Bus"}""")));
+        _live.Tracks[0].OutputType = "6-Drum Bus";
+        var u = Assert.Single(await _runner.UndoAsync("p", default));
+        Assert.False(u.Restored);
+        Assert.Contains("Kick", u.Message);
+        Assert.Equal(("6-Drum Bus", 6), (_live.Tracks[0].OutputType, _live.Tracks.Count));
+    }
+
     private const string Sweep = """{"track_index":1,"clip_index":0,"device_index":0,"parameter":"Threshold","points":[{"time":0.01,"value":-40},{"time":4,"value":-10}]}""";
 
     private FakeClip Slot() => _live.Tracks[1].Slots[0] = new("Bas", 8);
@@ -175,6 +220,21 @@ public sealed class ControlTests : IDisposable
         Assert.False(over[0].Reversible);
         Assert.NotNull(over[0].Warning);
         await Works(over);
+    }
+
+    [Fact]
+    public async Task Klip_kalkinca_geride_kalan_otomasyon_soylenir()
+    {
+        var clip = Slot();
+        var place = A("duplicate_to_arrangement", """{"track_index":1,"clip_index":0,"destination_time":40}""");
+        await Works(await Good(place));
+        Assert.All(await _runner.UndoAsync("p", default), u => Assert.True(u.Restored, u.Message));
+        Assert.Empty(_runner.LeftBehind);
+
+        clip.Envelopes["0:Threshold"] = [(0, -3)];
+        await Works(await Good(place));
+        Assert.All(await _runner.UndoAsync("p", default), u => Assert.True(u.Restored, u.Message));
+        Assert.Contains("Threshold", Assert.Single(_runner.LeftBehind));
     }
 
     [Fact]

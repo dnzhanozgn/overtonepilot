@@ -35,6 +35,8 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
     // Planın kendi açtığı return'ler, eklediği rack'ler ve dokunduğu yan zincirlerle otomasyonlar. Plan kurulurken sıfırlanır.
     private int _returns, _oldReturns;
     private readonly HashSet<string> _racks = [], _routed = [], _envelopes = [];
+    /// <summary>Plandan önce üzerinde hiç cihaz bulunmayan kanallar.</summary>
+    private HashSet<int> _bare = [];
 
     public async Task<(IReadOnlyList<ActionStep> Steps, IReadOnlyList<StepIssue> Issues)> BuildAsync(IReadOnlyList<DraftAction> drafts, SessionInfo session, Snapshot snapshot, CancellationToken ct)
     {
@@ -44,6 +46,7 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
         var issues = new List<StepIssue>();
         _returns = _oldReturns = snapshot.Returns.Count;
         _racks.Clear(); _routed.Clear(); _envelopes.Clear();
+        _bare = [.. snapshot.Tracks.Where(t => t.Devices.Count == 0).Select(t => t.Index)];
         if (drafts.Count > Limit) return ([], [new("", L.F("action.tooMany", drafts.Count, Limit))]);
         foreach (var (d, n) in drafts.Select((d, i) => (d, i + 1)))
         {
@@ -127,12 +130,25 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
             if (LiveGateway.B(g["is_foldable"]) || LiveGateway.B(g["group"]?["is_foldable"])) throw new Rejected(L.F("action.group", where));
         }
 
+        // Çalgısı olmayan MIDI kanalı ses vermez; Live onu ne yan zincir kaynağı ne de bir bus'a gidecek kanal olarak gösterir.
+        bool Silent(Track t) => t.Type == "midi" && (t.DevicesChanged ? t.Chain is { Count: 0 } : t.Live is { } l && _bare.Contains(l));
+        void Route(string ask, List<string>? options, bool output)
+        {
+            var named = tracks.Where(t => ActionCatalog.Pick([t.Name], ask) is not null).ToList();
+            if (output ? Silent(first!) && named.Any(t => t.Type == "audio") : named.Count > 0 && named.All(Silent) && !(d.Tool == "set_track_settings" && first!.Type == "midi")) throw new Rejected(L.F("action.noSound", output ? where : Clean(named[0].Name)));
+            // Kaynak ya da hedef bu planın açtığı veya ses verdiği kanalsa adı yazmadan hemen önce eşlenir.
+            if (options is not null && !named.Any(t => t.Live is null || t.DevicesChanged) && !(output && named.Count > 0 && first!.DevicesChanged)) throw new Rejected(Options(ask, options));
+        }
         string Rack() => $"{container ?? $"{tracks.IndexOf(first!)}"}:{device}";
-        if (d.Tool == "set_track_settings" && container is null && known)
+        if (d.Tool == "set_track_settings" && container is null)
         {
             var routes = Now();
-            // Kaynak ya da hedef bu planın açacağı kanalsa adı yazmadan hemen önce eşlenir.
-            if (await _state.MatchRoutesAsync(routes, ct).ConfigureAwait(false) is { } unmatched && !tracks.Any(t => t.Live is null && ActionCatalog.Pick([t.Name], unmatched.Name) is not null)) throw new Rejected(Options(unmatched.Name, unmatched.Options));
+            if (known && await _state.MatchRoutesAsync(routes, ct).ConfigureAwait(false) is { } unmatched)
+            {
+                if (unmatched.Name != LiveGateway.S(a["input_routing_type"]) && unmatched.Name != LiveGateway.S(a["output_routing_type"])) throw new Rejected(Options(unmatched.Name, unmatched.Options));
+                Route(unmatched.Name, unmatched.Options, unmatched.Name == LiveGateway.S(a["output_routing_type"]));
+            }
+            if (!known) foreach (var k in new[] { "input_routing_type", "output_routing_type" }) if (LiveGateway.S(a[k]) is { } ask) Route(ask, null, k[0] == 'o');
             foreach (var k in ActionState.Routes) if (routes[k] is { } way) a[k] = way.DeepClone();
         }
 
@@ -147,7 +163,7 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
                     var wanted = ActionState.Wanted(d.Tool, a);
                     // Bu planın açtığı return'e giden send henüz yoktur; yazmadan hemen önce okunur ve geri alınabilir.
                     reversible = wanted.Keys.All(k => cells.ContainsKey(k) || k.StartsWith("sends.", StringComparison.Ordinal) && int.Parse(k[6..]) >= _oldReturns);
-                    change = string.Join(", ", wanted.Select(w => cells.TryGetValue(w.Key, out var c) ? $"{Label(c.Label)}: {ActionState.Show(c)} → {ActionState.Show(w.Value)}" : $"{Label(w.Key)}: {ActionState.Show(w.Value)}"));
+                    change = string.Join(", ", wanted.Select(w => cells.TryGetValue(w.Key, out var c) ? $"{Label(c.Label)}: {(w.Key == "monitoring" ? Monitor(c.Value) : ActionState.Show(c))} → {Text(w.Key, w.Value)}" : $"{Label(w.Key)}: {Text(w.Key, w.Value)}"));
                 }
                 // Bu planın eklediği kanal veya cihazın ayarı; eski değer uygulama sırasında okunur, kanal ya da cihazla birlikte geri alınır.
                 else reversible = true;
@@ -188,17 +204,20 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
                 break;
             case ActionKind.Routing:
                 reversible = true;
+                var (isType, ask) = ((string?)a["field"] == "input_routing_type", LiveGateway.S(a["display_name"]) ?? "");
+                change = $"{device ?? "?"}, {L.T(isType ? "action.sidechainFrom" : "action.sidechainPoint")}: {ask}";
+                if (isType && !(known && !devicesChanged)) Route(ask, null, false);
                 if (known && !devicesChanged)
                 {
                     var way = await _state.RoutingAsync(Now(), ct).ConfigureAwait(false);
-                    var (isType, ask) = ((string?)a["field"] == "input_routing_type", LiveGateway.S(a["display_name"]) ?? "");
                     var fresh = !_routed.Contains(Rack());
                     // Kanal seçenekleri kaynağa bağlıdır; kaynak bu planda değiştiyse ad yazmadan hemen önce eşlenir.
                     if (isType || fresh)
                     {
                         var options = isType ? way.Types : way.Channels;
                         if (ActionCatalog.Pick(options, ask) is { } name) a["display_name"] = ask = name;
-                        else if (!isType || !tracks.Any(t => t.Live is null && ActionCatalog.Pick([t.Name], ask) is not null)) throw new Rejected(Options(ask, options));
+                        else if (isType) Route(ask, options, false);
+                        else throw new Rejected(Options(ask, options));
                     }
                     if (fresh) before = new() { ["type"] = new(way.Type, null, "type"), ["channel"] = new(way.Channel, null, "channel") };
                     reversible = way.Type is not null;
@@ -329,6 +348,9 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
     private static string Clean(string? s) => string.IsNullOrEmpty(s) ? L.T("action.unnamed") : s;
     private static string Label(string key) => key.StartsWith("sends.", StringComparison.Ordinal) && int.TryParse(key[6..], out var i) ? $"Send {(char)('A' + i)}" : L.Has("arg." + key) ? L.T("arg." + key) : key;
 
+    private static string Text(string key, JsonNode? v) => key == "monitoring" ? Monitor(v) : ActionState.Show(v);
+    private static string Monitor(JsonNode? v) => LiveGateway.I(v) switch { 0 => "In", 1 => "Auto", 2 => "Off", _ => ActionState.Show(v) };
+
     /// <summary>Çağrının gerçekte ne yapacağı. Modelin özetinden bağımsızdır.</summary>
     private static string Describe(string tool, JsonObject a, Dictionary<string, string> labels, string? device, SessionInfo s)
     {
@@ -339,11 +361,15 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
             if (v is null || k is "track_index" or "track_type" || device is not null && k == (a["rack_index"] is null ? "device_index" : "rack_index")) continue;
             // -1 "sona ekle" demektir; sıra numarası gibi gösterilmez.
             if (k is "device_index" or "index" && LiveGateway.I(v) is < 0) continue;
+            // Çizginin nasıl örneklendiği kullanıcıyı ilgilendirmez; nereden nereye gittiği ilgilendirir.
+            if (tool == "write_automation" && k is "mode" or "step_length") continue;
+            if (k == "sends" && v is JsonObject sends) { parts.AddRange(sends.Select(x => $"{Label("sends." + x.Key)}: {ActionState.Show(x.Value)}")); continue; }
             var text = labels.GetValueOrDefault(k) ?? k switch
             {
                 "destination_time" or "time" when tool is "duplicate_to_arrangement" or "create_locator" => L.F("action.atBar", BarMath.BeatToBar(LiveGateway.D(v) ?? 0, s.BeatsPerBar)),
                 "clip_index" or "dst_scene" or "scene_index" or "arrangement_clip_index" or "device_index" or "dest_clip_index" or "rack_index" or "chain_index" or "chain_device_index" => $"{(LiveGateway.I(v) ?? 0) + 1}",
-                _ => ActionState.Show(v),
+                "points" when v is JsonArray points => string.Join(" → ", points.Select(x => ActionState.Show(x?["value"]))),
+                _ => Text(k, v),
             };
             if (text.Length > 160) text = text[..160] + "…";
             parts.Add(k is "uri" or "rack_uri" or "kit_path" or "device_name" ? text : $"{Label(k)}: {text}");

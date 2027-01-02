@@ -106,7 +106,7 @@ Pilot started from a simple wish: an assistant that feels like a real engineer i
 
 What went into it so far:
 
-- **432 automated tests**, plus 19 for the Live bridge, covering renamed tracks, locked targets, partial failures, timeouts and selective undo.
+- **436 automated tests**, plus 19 for the Live bridge, covering renamed tracks, locked targets, partial failures, timeouts and selective undo.
 - **About 19,000 lines** of app, bridge and test code.
 - **49 engineering guides**, from kick and bass to phase, groove, mastering and working in Live.
 - **11 interface languages.**

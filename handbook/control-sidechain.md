@@ -11,6 +11,8 @@ Steps in one plan:
 3. set_device_routing with field input_routing_channel for the tap: Pre FX for the raw hit, Post FX after the trigger's devices, Post Mixer after its fader. Pre FX keeps the duck steady when the user rides the kick.
 4. set_device_parameter with values: turn the sidechain switch on, then ratio, attack, release, threshold. Routing without the switch does nothing. Read the exact names with get_device_parameters or describe_device.
 
+The trigger must make sound: a MIDI track without an instrument is missing from the list, so load its sound before the routing step.
+
 The order matters: source before tap, because the list of taps depends on the source. get_device_routing shows the current choice and every option. It works on normal tracks, not on returns or the master.
 
 Starting values, chosen without hearing:

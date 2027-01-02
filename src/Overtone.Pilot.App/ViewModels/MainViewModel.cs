@@ -776,6 +776,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             if (open.Count > 0) results.AddRange((await x.UndoAsync(open, ct)).Select(r => (r.Entry.Target.Describe(), r.Restored, r.Message)));
             Say(results.All(r => r.Restored) ? TextKind.Pilot : TextKind.Error, results.All(r => r.Restored) ? L.F("ui.undone", results.Count) : L.T("ui.undonePartly") + "\n" + string.Join("\n", results.Where(r => !r.Restored).Select(r => $"{r.Name}: {r.Message}")));
             if (card is not null && results.All(r => r.Restored) && !card.Steps.Any(s => CanUndo(s.Step.Id)) && !CanUndoBatch(card.Batch)) card.State = ProposalState.Undone;
+            if (actions && _runner!.LeftBehind is { Count: > 0 } left) Say(TextKind.Note, L.F("action.laneLeft", string.Join(", ", left)));
             card?.RefreshCommands();
         });
     }

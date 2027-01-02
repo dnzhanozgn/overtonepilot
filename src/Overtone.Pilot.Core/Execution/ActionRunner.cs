@@ -345,6 +345,24 @@ public sealed class ActionRunner(LiveGateway live, ActionJournal journal, LockBo
         return lines;
     }
 
+    /// <summary>Son geri almada klip kalktığı hâlde Arrangement'ta kalan otomasyon çizgileri. Live bunları dışarıdan sildirmez; kullanıcıya söylenir.</summary>
+    public IReadOnlyList<string> LeftBehind { get; private set; } = [];
+
+    /// <summary>Kaldırılan Arrangement klibinin kaynağındaki otomasyonlardan kanalda hâlâ etkin olanlar.</summary>
+    private async Task<IEnumerable<string>> LanesAsync(ActionRecord r, Snapshot n)
+    {
+        var left = new List<string>();
+        if (n.Tracks.FirstOrDefault(t => t.Id == r.TrackIds.ElementAtOrDefault(0)) is not { } t || LiveGateway.I(r.Arguments["clip_index"]) is not { } slot) return left;
+        try
+        {
+            for (var i = 0; i < t.Devices.Count; i++)
+                foreach (var p in (await live.GetDeviceParametersAsync(t.Index, i, null, CancellationToken.None).ConfigureAwait(false)).Parameters.Where(p => p.AutomationState != 0))
+                    if (LiveGateway.B((await live.ReadRawAsync("read_automation", new() { ["track_index"] = t.Index, ["clip_index"] = slot, ["device_index"] = i, ["parameter"] = p.Name, ["times"] = new JsonArray(0.5) }, CancellationToken.None).ConfigureAwait(false))["has_envelope"])) left.Add($"{t.Name}: {t.Devices[i]} {p.Name}");
+        }
+        catch (Exception e) when (e is LiveToolException or McpException) { }
+        return left;
+    }
+
     /// <summary>Bir planın Pilot'un ekleyip değiştirdiği kısmını sondan başa geri alır. Sonradan değişen parçaya dokunmaz.</summary>
     /// <param name="trackId">Verilirse yalnız bu kanaldaki değişiklikler geri alınır.</param>
     public async Task<IReadOnlyList<(ActionRecord Record, bool Restored, string Message)>> UndoAsync(string batch, CancellationToken ct, string? trackId = null)
@@ -355,9 +373,15 @@ public sealed class ActionRunner(LiveGateway live, ActionJournal journal, LockBo
             var output = new List<(ActionRecord, bool, string)>();
             var gone = new HashSet<string>();
             var kept = new HashSet<string>();
+            var lanes = new List<string>();
+            var asked = new HashSet<string>();
+            LeftBehind = lanes;
             var all = journal.Items.Where(r => r.Batch == batch && r.CanUndo && (trackId is null || Of(r, trackId))).Reverse().ToList();
+            var added = all.Where(r => r.Undo!.Kind == UndoKind.Track).SelectMany(r => ((JsonObject)r.Undo!.Data["tracks"]!).Select(t => t.Key)).ToHashSet();
+            // Var olan kanalın çıkışı ve yan zinciri, bağlandığı kanal silinmeden önce eski yerine döner. Live hedefi silinen kanalı kendiliğinden "Sends Only" yapar; kanal ana çıkışta susar.
+            bool First(ActionRecord r) => !r.TrackIds.Any(added.Contains) && (r.Undo!.Kind == UndoKind.Routing || r.Undo.Kind == UndoKind.Settings && ((JsonObject)r.Undo.Data["old"]!).Any(x => x.Key.Contains("_routing_")));
             // Pilot'un eklediği kanal dokunulmadan duruyorsa içindekilerle birlikte tek seferde kalkar.
-            foreach (var r in all.Where(r => r.Undo!.Kind == UndoKind.Track).Concat(all.Where(r => r.Undo!.Kind != UndoKind.Track)))
+            foreach (var r in all.OrderBy(r => r.Undo!.Kind == UndoKind.Track ? 1 : First(r) ? 0 : 2))
             {
                 if (ct.IsCancellationRequested) { output.Add((r, false, L.T("exec.stopped"))); continue; }
                 if (r.Undo!.Kind != UndoKind.Track && r.TrackIds.Any(gone.Contains)) { await CursorAsync(r).ConfigureAwait(false); Done(r, L.T("action.goneWithTrack")); continue; }
@@ -367,8 +391,14 @@ public sealed class ActionRunner(LiveGateway live, ActionJournal journal, LockBo
                     var n = await live.GetSnapshotAsync(ct).ConfigureAwait(false);
                     if (n.Scope != r.Set.Scope) { output.Add((r, false, L.T("action.undoSetChanged"))); continue; }
                     if (r.TrackIds.Any(locks.IsLocked)) { output.Add((r, false, L.T("plan.locked"))); continue; }
-                    var problem = await UndoOneAsync(r, n, gone, kept, ct).ConfigureAwait(false);
-                    if (problem is null) { await CursorAsync(r).ConfigureAwait(false); Done(r, L.T("action.undone")); } else output.Add((r, false, problem));
+                    var problem = await UndoOneAsync(r, n, added, gone, kept, ct).ConfigureAwait(false);
+                    if (problem is null)
+                    {
+                        await CursorAsync(r).ConfigureAwait(false);
+                        Done(r, L.T("action.undone"));
+                        if (r is { Tool: "duplicate_to_arrangement", Undo.Kind: UndoKind.Arrangement } && asked.Add($"{r.TrackIds.ElementAtOrDefault(0)}:{r.Arguments["clip_index"]}")) lanes.AddRange((await LanesAsync(r, n).ConfigureAwait(false)).Except(lanes));
+                    }
+                    else output.Add((r, false, problem));
                 }
                 catch (Exception e) when (e is LiveToolException or McpException) { output.Add((r, false, L.F("undo.failed", e.Message))); }
             }
@@ -436,9 +466,18 @@ public sealed class ActionRunner(LiveGateway live, ActionJournal journal, LockBo
         return had is not null && has is not null && has.Count == had.Count + 1 ? (ActionOutcome.Verified, L.F("action.devicesNow", string.Join(", ", has)), null) : (ActionOutcome.Mismatch, L.T("action.noNewDevice"), null);
     }
 
+    /// <summary>Bu planın açmadığı bir kanal sesini buraya gönderiyorsa onun adı. Böyle bir bus silinirse o kanal ana çıkışta susar.</summary>
+    private async Task<string?> FedAsync(Snapshot n, TrackSummary bus, HashSet<string> added, CancellationToken ct)
+    {
+        if (bus.Type != "audio") return null;
+        foreach (var t in n.Tracks.Where(t => !added.Contains(t.Id)))
+            if (LiveGateway.S((await live.ReadRawAsync("get_track_info", new() { ["track_index"] = t.Index, ["include_routing"] = true }, ct).ConfigureAwait(false))["routing"]?["output_routing_type"]?["display_name"]) is { } to && ActionCatalog.Pick([to], bus.Name) is not null) return t.Name;
+        return null;
+    }
+
     private Task<JsonObject> Write(string tool, JsonObject a) => live.CallAsync(tool, a, CallTimeout, CancellationToken.None);
 
-    private async Task<string?> UndoOneAsync(ActionRecord r, Snapshot n, HashSet<string> gone, HashSet<string> kept, CancellationToken ct)
+    private async Task<string?> UndoOneAsync(ActionRecord r, Snapshot n, HashSet<string> added, HashSet<string> gone, HashSet<string> kept, CancellationToken ct)
     {
         var d = r.Undo!.Data;
         var a = (JsonObject)r.Arguments.DeepClone();
@@ -459,6 +498,7 @@ public sealed class ActionRunner(LiveGateway live, ActionJournal journal, LockBo
                     if (now.Tracks.FirstOrDefault(t => t.Id == id) is not { } t) continue;
                     if (locks.IsLocked(id)) { kept.Add(id); return L.T("plan.locked"); }
                     if (print is null || await _state.FingerprintAsync(t.Index, ct).ConfigureAwait(false) != (string?)print) { kept.Add(id); return L.T("action.trackChanged"); }
+                    if (await FedAsync(now, t, added, ct).ConfigureAwait(false) is { } from) { kept.Add(id); return L.F("action.trackFed", from); }
                     await Write("delete_track", new() { ["track_index"] = t.Index, ["expected_track_id"] = id }).ConfigureAwait(false);
                     if ((await live.GetSnapshotAsync(CancellationToken.None).ConfigureAwait(false)).Tracks.Any(x => x.Id == id)) return L.T("action.stillThere");
                     gone.Add(id);
