@@ -823,5 +823,18 @@
   "links.some": "除 Suno 外请全部连接，这样 Pilot 才能发挥全部性能。Suno 是可选的。",
   "links.live": "让 Pilot 能查看和修改你的工程。",
   "links.claude": "Pilot 的大脑。没有密钥就无法聊天和给出建议。",
-  "links.gemini": "Pilot 的耳朵。没有密钥就听不到你的音乐。"
+  "links.gemini": "Pilot 的耳朵。没有密钥就听不到你的音乐，也无法把你说的话转成文字。",
+  "voice.talk": "说话 (Ctrl+M)",
+  "voice.done": "完成",
+  "voice.listening": "正在听。你说完我就发送。按 Esc 取消。",
+  "voice.writing": "正在转成文字…",
+  "voice.consent": "你可以直接跟我说话，不用打字。你的声音会发送到 Google 的 Gemini 服务转成文字。只有按下按钮时麦克风才会打开，Pilot 不保存录音。使用免费的 Gemini 密钥时，Google 可能会用这些音频改进产品，也可能由人工查看。",
+  "voice.start": "明白了，我来说",
+  "voice.noKey": "把你说的话转成文字需要 Gemini API 密钥。",
+  "voice.nothing": "没听到你说话。离麦克风近一点再试一次。",
+  "voice.muted": "麦克风没有声音。请在 Windows 中检查是否选对了麦克风，以及是否允许桌面应用使用它。",
+  "voice.noMic": "无法打开麦克风。请确认它已连接，并已在 Windows 中选中。",
+  "voice.several": "有多个计划处于打开状态。请用卡片上的按钮执行你想要的那个。",
+  "voice.needsCard": "这个计划有一条需要先看的提醒。如果同意，请按卡片上的按钮。",
+  "cmd.apply": "执行|执行计划|执行这个计划|应用|应用计划|批准|批准计划|同意执行"
 }

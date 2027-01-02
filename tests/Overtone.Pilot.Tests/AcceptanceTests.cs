@@ -19,7 +19,7 @@ namespace Overtone.Pilot.Tests;
 
 /// <summary>Şartnamedeki üç istek, uygulamanın gerçek görünüm modeli ve sahte Live ile.</summary>
 [Trait("Kategori", "Adaptor")]
-public sealed class AcceptanceTests : IDisposable
+public sealed partial class AcceptanceTests : IDisposable
 {
     private readonly Xunit.Abstractions.ITestOutputHelper output;
     private sealed class Host(FakeLive l) : IServerHost
@@ -66,7 +66,7 @@ public sealed class AcceptanceTests : IDisposable
         _sunoFiles = new(File.ReadAllBytes(Wav.Sine(_d.File("suno-kaynak.wav"), 2, 0.2f)));
         var suno = new SunoAccount(_sunoVault, new HttpClient(_sunoNet));
         _vm = new(new(_settings, paths, new PilotLog(null), _c, _locks, new StopGate(), new Journal(paths.Journal), new McpAudioAnalysis(() => _c.Gateway), new AbPlayer(), new Library(paths.Library),
-            _model, new NoKey(), _ears, new NoKey(), new Win32ScreenHost(), suno, new(suno, _d.File("Suno"), new HttpClient(_sunoFiles)) { Pause = TimeSpan.FromMilliseconds(5), Patience = TimeSpan.FromSeconds(3) }, _dialogs, a => a())) { BridgeListening = () => true };
+            _model, new NoKey(), _ears, new NoKey(), new Win32ScreenHost(), suno, new(suno, _d.File("Suno"), new HttpClient(_sunoFiles)) { Pause = TimeSpan.FromMilliseconds(5), Patience = TimeSpan.FromSeconds(3) }, _dialogs, a => a()) { Microphone = _mic, Transcriber = _writer }) { BridgeListening = () => true };
         _live.Audio = (_, _) => (JsonObject)JsonNode.Parse("""{"start_seconds":0,"analyzed_seconds":10,"duration_seconds":10,"partial":false,"channels":[{"rms_dbfs":-14,"crest_factor_db":11,"sample_peak_dbfs":-3}],"loudness":{"integrated_lufs":-13.2,"true_peak_dbtp":-2.5}}""")!;
     }
 
@@ -1317,6 +1317,10 @@ public sealed class AcceptanceTests : IDisposable
         Last<ListenItem>().OnceCommand.Execute(null);
         await asked;
         await Shot("bellek-dinledi", 860, true);
+        (_vm.Voice, _vm.VoiceRing) = (VoiceState.Listening, 1.3);
+        await Shot("bellek-sesle", 860, true);
+        await Shot("bellek-sesle-dar", 520, true);
+        (_vm.Voice, _vm.VoiceRing) = (VoiceState.Off, 1);
         Assert.Equal(["✓", "↩", "↩"], measured.Actions.Select(a => a.Mark));
         _vm.NewChatCommand.Execute(null);
         var sound = new SoundItem(_vm, new("dark airy noise riser, slow build, filtered, ends abruptly, no drums, no melody", "Karanlık riser", false, "Am", true, 32, true, null), _c.Session) { Price = "10 Suno kredisi harcar" };

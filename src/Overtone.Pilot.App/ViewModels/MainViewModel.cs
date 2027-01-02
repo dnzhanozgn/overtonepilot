@@ -812,6 +812,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand]
     private void Stop()
     {
+        // Konuşurken Esc yalnız konuşmaktan vazgeçer; süren bir iş varsa o da durur.
+        if (CancelVoice() && !IsBusy && _recording is null && !_capturing) return;
         _s.Stop.Stop();
         _work?.Cancel();
         _recording?.Cancellation.Cancel();
@@ -850,6 +852,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private void NewChat()
     {
+        CancelVoice();
         Chat.Clear();
         Constraints.Clear();
         Goal = "";
@@ -1057,6 +1060,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        CancelVoice();
         _recording?.Cancellation.Cancel();
         if (_capturing) _work?.Cancel();
         // Kayıt sürerken çıkılırsa geçici kanal temizlenmeden sunucu kapatılmaz.

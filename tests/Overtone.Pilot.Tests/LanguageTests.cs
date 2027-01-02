@@ -55,6 +55,7 @@ public sealed partial class LanguageTests : IDisposable
         L.Use(code);
         foreach (var x in Said(code, "cmd.stop").Split('|')) Assert.Equal(LocalCommand.Stop, PilotAssistant.Command(x + "."));
         foreach (var x in Said(code, "cmd.undo").Split('|')) Assert.Equal(LocalCommand.Undo, PilotAssistant.Command(x));
+        foreach (var x in Said(code, "cmd.apply").Split('|')) { Assert.True(Phrases.Is("cmd.apply", x + "."), x); Assert.Equal(LocalCommand.None, PilotAssistant.Command(x)); }
         foreach (var x in Said(code, "cmd.readOnly").Split('|')) Assert.True(PilotAssistant.ForbidsWriting(x), x);
         // Hazır iletiler: aranje ve miks kullanıcının kendi malzemesiyle çalışır, inceleme sohbet açar.
         for (var i = 1; i <= 3; i++) Assert.True(OwnMaterial.Decide(Said(code, "ui.try" + i)) == true, Said(code, "ui.try" + i));

@@ -170,9 +170,19 @@ Claude ses dinleyemez. Pilot sesi Google'ın Gemini modeline dinletir, duyduklar
 - Bir dinleme en çok 400 saniye sürer. Önceki ve sonraki hâl birlikte, eşit yükseklikte dinletilir.
 - Varsayılan model `gemini-helium`. Yoğunsa Pilot birkaç saniye arayla yeniden dener, olmazsa aynı anahtarla `gemini-3.8-flash` ve `gemini-3.5-flash-lite` modellerine geçer.
 
+### Konuşarak kullanmak
+
+İleti kutusundaki mikrofon düğmesine ya da **Ctrl+M**'ye bas ve konuş. Susunca sözün yazıya çevrilir ve yazmışsın gibi gider; düğmeye yeniden basarsan beklemeden bitirir, **Esc** vazgeçer. Gemini anahtarı ister.
+
+- "Dur" ve "geri al" sesle de çalışır. Tek bir plan açıkken "uygula" demen onaydır. Birden fazla plan açıksa ya da planda geri alınamayan adım varsa Pilot kartın düğmesine basmanı ister.
+- Mikrofon yalnız düğmeye basınca açılır; susunca, pencere küçülünce ve en geç bir dakikada kapanır. Ses yalnız bellekte tutulur, yazıya çevrilmesi için Google'a gider. İlk kullanımda bu bir kez söylenir.
+- Yarım yazılmış bir iletin varsa sözün ona eklenir, sen göndermeden gitmez.
+- Hoparlörden müzik çalarken bitişi anlayamayabilir; o zaman düğmeye yeniden bas.
+- Yazıya çeviren model `gemini-transcribe-1`, yoğunsa `gemini-3.5-transcribe`.
+
 ### Buluta ne gider
 
-İletin yazdığın anda gider. Gidenin tamamı sohbetteki **Modele gidenler** satırında durur. Göndermeden önce görüp onaylamak istersen Ayarlar'dan aç; ekran karesi bu ayardan bağımsız olarak her zaman sorulur. Özette mesajın, izinler, kanal adları ve değerleri, Arrangement klipleri, Live araç listesi, ölçümler, ilgili kısa pasajlar ve eklediysen tek ekran karesi bulunur. Model gerekirse kanalları, cihazları, klipleri, notaları ve Live tarayıcısını okuyabilir; bu okumalar sohbette görünür. Tarayıcı adresleri ve dosya yolları numarayla değiştirilir. Dosya yolları ve belgelerin tamamı bilgisayarında kalır. Ses Claude'a hiç gitmez; yalnız Gemini anahtarı ekleyip Pilot'a dinlettiğinde bir kopyası Google'a gider.
+İletin yazdığın anda gider. Gidenin tamamı sohbetteki **Modele gidenler** satırında durur. Göndermeden önce görüp onaylamak istersen Ayarlar'dan aç; ekran karesi bu ayardan bağımsız olarak her zaman sorulur. Özette mesajın, izinler, kanal adları ve değerleri, Arrangement klipleri, Live araç listesi, ölçümler, ilgili kısa pasajlar ve eklediysen tek ekran karesi bulunur. Model gerekirse kanalları, cihazları, klipleri, notaları ve Live tarayıcısını okuyabilir; bu okumalar sohbette görünür. Tarayıcı adresleri ve dosya yolları numarayla değiştirilir. Dosya yolları ve belgelerin tamamı bilgisayarında kalır. Ses Claude'a hiç gitmez; yalnız Gemini anahtarı ekleyip Pilot'a dinlettiğinde ya da mikrofon düğmesiyle konuştuğunda Google'a gider.
 
 ## Güvenlik kuralları
 
@@ -219,7 +229,7 @@ Pilot Live 11 Suite'te de çalışır; bağlanınca açılış ekranı bazı öz
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-Betik testleri çalıştırır ve paketi `publish\win-x64` klasörüne üretir. `-SkipTests` yalnız paketler, `-Zip` paylaşılacak ZIP dosyasını, `-Setup` kurulum dosyasını da üretir. `installer\test.ps1` kurulumu gerçekten kurup güncelleyerek ve kaldırarak dener. `v0.2.28` gibi bir etiket gönderilince GitHub aynı betikle paketi derleyip Releases sayfasına koyar. `-Live`, açık Live setini salt okunur sınayan testi de ekler.
+Betik testleri çalıştırır ve paketi `publish\win-x64` klasörüne üretir. `-SkipTests` yalnız paketler, `-Zip` paylaşılacak ZIP dosyasını, `-Setup` kurulum dosyasını da üretir. `installer\test.ps1` kurulumu gerçekten kurup güncelleyerek ve kaldırarak dener. `v0.2.29` gibi bir etiket gönderilince GitHub aynı betikle paketi derleyip Releases sayfasına koyar. `-Live`, açık Live setini salt okunur sınayan testi de ekler.
 
 Yeni sürümden önce gerçek Live'da yazma denemesi: Live'da yeni, boş bir set aç (istersen `Pilot Deneme` adıyla kaydet), sonra `.\build.ps1 -LiveYazma` çalıştır. Deneme kanal, cihaz, klip, aranjman ve mastering zinciri kurup hepsini geri alır. Her yazmadan önce açık set yeniden okunur; başka bir kayıtlı proje, içi dolu bir set ya da deneme sürerken açılan yeni bir set ise hiçbir şey yazılmaz. Çalma, kayıt ve kaydetme kapalıdır.
 
@@ -249,7 +259,7 @@ Pilot basit bir istekle başladı: hazır beat basan bir robot değil, odada ger
 
 Bugüne kadar içine girenler:
 
-- **403 otomatik test** ve köprü için 19 test daha: yinelenen kanal adları, kilitli hedefler, yarım kalan planlar, zaman aşımı, seçici geri alma.
+- **416 otomatik test** ve köprü için 19 test daha: yinelenen kanal adları, kilitli hedefler, yarım kalan planlar, zaman aşımı, seçici geri alma.
 - Uygulama, köprü ve testlerle birlikte **yaklaşık 19 bin satır** kod.
 - Kick ve bastan faza, groove'dan mastering'e **39 uzmanlık kılavuzu**.
 - **11 arayüz dili.**

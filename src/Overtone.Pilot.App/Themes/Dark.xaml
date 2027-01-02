@@ -265,6 +265,7 @@
     <Setter Property="HorizontalAlignment" Value="Center"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Stroke" Value="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}"/>
   </Style>
   <Style x:Key="Plus" TargetType="Path" BasedOn="{StaticResource Mark}"><Setter Property="Data" Value="M7,0.5 V13.5 M0.5,7 H13.5"/></Style>
+  <Style x:Key="Mic" TargetType="Path" BasedOn="{StaticResource Mark}"><Setter Property="Data" Value="M7,0.75 A2.25,2.25 0 0 1 9.25,3 V6.25 A2.25,2.25 0 0 1 4.75,6.25 V3 A2.25,2.25 0 0 1 7,0.75 Z M2.25,6.25 A4.75,4.75 0 0 0 11.75,6.25 M7,11 V13.25"/></Style>
   <Style x:Key="Arrow" TargetType="Path" BasedOn="{StaticResource Mark}"><Setter Property="Data" Value="M7,1.5 V13.25 M2,6.5 L7,1.5 L12,6.5"/></Style>
   <Style x:Key="LockToggle" TargetType="ToggleButton"><Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="Width" Value="30"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToggleButton">

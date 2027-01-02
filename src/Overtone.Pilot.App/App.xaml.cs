@@ -81,10 +81,11 @@ public partial class App : Application, IDialogs
         var suno = new SunoAccount(new WindowsCredentialStore(WindowsCredentialStore.Suno), log: log, toolsFile: paths.SunoTools);
         // Live bu dosyalara bağlanır; uygulama kaldırılsa da silinmeyen, kullanıcının bildiği bir klasörde durur.
         var sounds = new SunoSounds(suno, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Overtone Pilot", "Suno"), log: log);
+        var listener = new GeminiListener(ears, () => settings, log: log);
         var services = new PilotServices(settings, paths, log, connection, new LockBook(), new StopGate(), journal, new McpAudioAnalysis(() => connection.Gateway, () => LiveInstallation.IsBundled(LiveInstallation.FindServer(settings.ServerPath))),
-            new AbPlayer(), library, new ClaudeProvider(keys, () => settings, log: log), keys, new GeminiListener(ears, () => settings, log: log), ears, new Win32ScreenHost(),
+            new AbPlayer(), library, new ClaudeProvider(keys, () => settings, log: log), keys, listener, ears, new Win32ScreenHost(),
             suno, sounds, this,
-            a => { if (Dispatcher.CheckAccess()) a(); else Dispatcher.BeginInvoke(a, DispatcherPriority.Normal); }) { LoadInBackground = true, PrepareLive = prepareLive };
+            a => { if (Dispatcher.CheckAccess()) a(); else Dispatcher.BeginInvoke(a, DispatcherPriority.Normal); }) { LoadInBackground = true, PrepareLive = prepareLive, Microphone = new WindowsMicrophone(), Transcriber = listener };
         _main = new MainViewModel(services);
         MainWindow = new MainWindow(_main, settings);
         MainWindow.ContentRendered += (_, _) => log.Write($"startup: pencere {(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMilliseconds:0} ms");

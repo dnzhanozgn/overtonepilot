@@ -30,6 +30,7 @@ You are the captain. Pilot doesn't add musical ideas you didn't ask for, and whe
 - **Measure.** LUFS, true peak, RMS, crest factor, spectral balance, stereo width and phase correlation, plus loudness-matched A/B.
 - **Add new parts when you ask.** With Suno connected it generates real audio. Without it, Pilot writes the part as MIDI.
 - **Look things up.** It has built-in guides on mixing, mastering, genres and Live, and searches the books you add to your own library.
+- **Take it by voice.** Press the microphone and talk. Say "undo", "stop" or, when one plan is open, "apply". Needs a Gemini key.
 - **Keep you company.** Minimise it and Mono, the studio cat, stays on screen and dances to your tempo.
 
 The interface comes in 11 languages, and Pilot replies in the language you write in.
@@ -40,7 +41,7 @@ The interface comes in 11 languages, and Pilot replies in the language you write
 - It re-reads the set right before every change and stops if something moved.
 - Undo restores only what Pilot changed. Steps that can't be undone are marked before you approve.
 - Locked tracks are never touched.
-- Each message shows exactly what was sent to the model. Audio never goes to Claude; a mono copy goes to Google only when you connect Gemini and Pilot listens.
+- Each message shows exactly what was sent to the model. Audio never goes to Claude; a mono copy goes to Google only when you connect Gemini and Pilot listens. Your voice goes there to be turned into text only after you press the microphone.
 - Your API keys stay in Windows Credential Manager.
 
 ## What you need
@@ -50,7 +51,7 @@ The interface comes in 11 languages, and Pilot replies in the language you write
 | **Windows x64** | Windows 10 or 11 |
 | **Ableton Live Suite** | 11 or 12. [Some features need 12](#live-11) |
 | **Claude API key** | Your own key. Needed for chat and plans |
-| **Gemini API key** | Optional. Lets Pilot hear your music |
+| **Gemini API key** | Optional. Lets Pilot hear your music and your voice |
 | **Suno Pro or Premier** | Optional. Generates new sounds |
 
 API usage is billed to you by each provider.
@@ -105,7 +106,7 @@ Pilot started from a simple wish: an assistant that feels like a real engineer i
 
 What went into it so far:
 
-- **403 automated tests**, plus 14 for the Live bridge, covering renamed tracks, locked targets, partial failures, timeouts and selective undo.
+- **416 automated tests**, plus 19 for the Live bridge, covering renamed tracks, locked targets, partial failures, timeouts and selective undo.
 - **About 19,000 lines** of app, bridge and test code.
 - **39 engineering guides**, from kick and bass to phase, groove and mastering.
 - **11 interface languages.**

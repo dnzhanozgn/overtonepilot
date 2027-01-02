@@ -823,5 +823,18 @@
   "links.some": "Suno hariç hepsini bağla ki Pilot tam performansla çalışsın. Suno isteğe bağlı.",
   "links.live": "Pilot'un projeni görmesi ve değiştirmesi için.",
   "links.claude": "Pilot'un aklı. Anahtar olmadan sohbet ve öneriler çalışmaz.",
-  "links.gemini": "Pilot'un kulağı. Anahtar olmadan müziğini duyamaz."
+  "links.gemini": "Pilot'un kulağı. Anahtar olmadan müziğini duyamaz, konuştuğunu yazıya çeviremez.",
+  "voice.talk": "Konuş (Ctrl+M)",
+  "voice.done": "Bitir",
+  "voice.listening": "Dinliyorum. Susunca gönderirim. Vazgeçmek için Esc'ye bas.",
+  "voice.writing": "Yazıya çeviriyorum…",
+  "voice.consent": "Yazmak yerine benimle konuşabilirsin. Sesin yazıya çevrilmek için Google'ın Gemini servisine gider. Mikrofon yalnız sen düğmeye basınca açılır, Pilot kaydı saklamaz. Ücretsiz Gemini anahtarında Google gönderilen sesi ürünlerini geliştirmek için kullanabilir ve insanlar inceleyebilir.",
+  "voice.start": "Anladım, konuşayım",
+  "voice.noKey": "Söylediklerini yazıya çevirmek için bir Gemini API anahtarı gerekiyor.",
+  "voice.nothing": "Seni duyamadım. Mikrofona biraz daha yakından yeniden dene.",
+  "voice.muted": "Mikrofondan hiç ses gelmiyor. Windows'ta doğru mikrofonun seçili olduğuna ve masaüstü uygulamalarına mikrofon izni verildiğine bak.",
+  "voice.noMic": "Mikrofon açılamadı. Takılı ve Windows'ta seçili olduğundan emin ol.",
+  "voice.several": "Birden fazla plan açık. İstediğini kartındaki düğmeyle uygula.",
+  "voice.needsCard": "Bu planda önce okuman gereken bir uyarı var. Onaylıyorsan kartındaki düğmeye bas.",
+  "cmd.apply": "uygula|planı uygula|bunu uygula|hadi uygula|onayla|onaylıyorum|planı onayla|planı onaylıyorum"
 }

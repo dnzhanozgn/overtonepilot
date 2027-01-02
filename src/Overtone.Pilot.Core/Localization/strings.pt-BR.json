@@ -823,5 +823,18 @@
   "links.some": "Conecte tudo, menos o Suno, para o Pilot trabalhar com desempenho total. O Suno é opcional.",
   "links.live": "Permite que o Pilot veja e altere seu projeto.",
   "links.claude": "A mente do Pilot. Sem uma chave não há conversa nem sugestões.",
-  "links.gemini": "Os ouvidos do Pilot. Sem uma chave ele não ouve sua música."
+  "links.gemini": "Os ouvidos do Pilot. Sem uma chave ele não ouve sua música nem transforma sua fala em texto.",
+  "voice.talk": "Falar (Ctrl+M)",
+  "voice.done": "Concluir",
+  "voice.listening": "Estou ouvindo. Envio quando você parar de falar. Aperte Esc para cancelar.",
+  "voice.writing": "Passando para texto…",
+  "voice.consent": "Você pode falar comigo em vez de digitar. Sua voz vai para o serviço Gemini do Google para virar texto. O microfone só abre quando você aperta o botão e o Pilot não guarda a gravação. Com uma chave gratuita do Gemini, o Google pode usar o áudio para melhorar seus produtos, e pessoas podem analisá-lo.",
+  "voice.start": "Entendi, quero falar",
+  "voice.noKey": "Para transformar sua fala em texto é preciso uma chave de API do Gemini.",
+  "voice.nothing": "Não ouvi você. Tente de novo um pouco mais perto do microfone.",
+  "voice.muted": "Não chega som do microfone. Veja no Windows se o microfone certo está selecionado e se os aplicativos da área de trabalho podem usá-lo.",
+  "voice.noMic": "Não foi possível abrir o microfone. Veja se ele está conectado e selecionado no Windows.",
+  "voice.several": "Há mais de um plano aberto. Aplique o que você quer pelo botão do cartão.",
+  "voice.needsCard": "Este plano tem um aviso para ler antes. Se concordar, aperte o botão do cartão.",
+  "cmd.apply": "aplica|aplicar|aplique|aplica o plano|aplique o plano|aplicar o plano|aprovar|aprovo|aprovo o plano"
 }

@@ -48,4 +48,7 @@ public sealed record PilotServices(
     public bool LoadInBackground { get; init; }
     /// <summary>Pilot'un Live parçalarını yerine koyar. Denemelerde boştur; kullanıcının klasörüne yazılmaz.</summary>
     public Action? PrepareLive { get; init; }
+    /// <summary>Sesle yazmak için. Denemelerde boştur; gerçek mikrofon açılmaz.</summary>
+    public IMicrophone? Microphone { get; init; }
+    public ITranscriber? Transcriber { get; init; }
 }

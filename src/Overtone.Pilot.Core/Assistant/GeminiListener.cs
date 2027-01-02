@@ -23,8 +23,14 @@ public interface IListener
     Task<Hearing> ListenAsync(IReadOnlyList<ListeningClip> clips, string context, string language, CancellationToken ct);
 }
 
+public interface ITranscriber
+{
+    /// <returns>Söylenenler; konuşma yoksa boş.</returns>
+    Task<string> TranscribeAsync(byte[] wav, CancellationToken ct);
+}
+
 /// <summary>Ses kopyasını Gemini API'ye dinletir. Google'da saklama kapalı istenir; anahtar yalnız başlıkta gider.</summary>
-public sealed class GeminiListener(ICredentialStore credentials, Func<PilotSettings> settings, HttpClient? http = null, PilotLog? log = null, Func<double, TimeSpan>? pause = null) : IListener
+public sealed class GeminiListener(ICredentialStore credentials, Func<PilotSettings> settings, HttpClient? http = null, PilotLog? log = null, Func<double, TimeSpan>? pause = null) : IListener, ITranscriber
 {
     /// <summary>Seçili model yoğunken sırayla denenen, ses dinleyebilen kararlı modeller.</summary>
     private static readonly string[] Spare = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
@@ -90,8 +96,47 @@ public sealed class GeminiListener(ICredentialStore credentials, Func<PilotSetti
         throw first!.Failure == ModelFailure.RateLimited ? first : new ModelException(ModelFailure.Server, L.T("listen.busy"), first);
     }
 
+    /// <summary>Konuşmayı yazıya çeviren modeller; ilki yanıt veremezse ikincisi denenir.</summary>
+    private static readonly string[] Writers = ["gemini-transcribe-1", "gemini-3.5-transcribe"];
+    /// <summary>Günlük dilde geçmeyen terimler. Kanal ve proje adları buraya girmez.</summary>
+    private static readonly string[] Words = ["Overtone Pilot", "Ableton", "kick", "snare", "hi-hat", "808", "sidechain", "EQ Eight", "Glue Compressor", "Saturator", "Limiter", "Utility", "Auto Filter", "Drum Rack", "Wavetable", "Simpler", "LUFS", "true peak", "headroom", "drop", "breakdown", "build-up", "riser", "reverb", "delay", "send", "return", "warp", "groove", "MIDI", "BPM", "Suno"];
+
+    /// <summary>Dil söylenmez: arayüz İngilizceyken Türkçe konuşulabilir, model dili kendisi bulur.</summary>
+    public async Task<string> TranscribeAsync(byte[] wav, CancellationToken ct)
+    {
+        var key = credentials.Read();
+        if (string.IsNullOrEmpty(key)) throw new ModelException(ModelFailure.NoKey, L.T("voice.noKey"));
+        var body = new JsonObject
+        {
+            ["store"] = false,
+            ["input"] = new JsonArray { new JsonObject { ["type"] = "audio", ["data"] = Convert.ToBase64String(wav), ["mime_type"] = "audio/wav" } },
+            ["generation_config"] = new JsonObject { ["transcription_config"] = new JsonObject { ["custom_vocabulary"] = new JsonArray([.. Words.Select(w => (JsonNode)w)]) } },
+        };
+        ModelException? first = null;
+        foreach (var model in Writers)
+        {
+            body["model"] = model;
+            var clock = Stopwatch.StartNew();
+            var (text, error, busy, _) = await PostAsync(body.ToJsonString(), key, Transcript, ct).ConfigureAwait(false);
+            // Söylenen söz günlüğe yazılmaz.
+            log?.Write($"voice: {model} {(error is null ? $"{clock.ElapsedMilliseconds} ms" : error.Failure)}");
+            if (error is null) return text!;
+            first ??= error;
+            if (!busy && error.Failure != ModelFailure.UnknownModel) throw error;
+        }
+        throw first!.Failure == ModelFailure.RateLimited ? first : new ModelException(ModelFailure.Server, L.T("listen.busy"), first);
+    }
+
+    private static string Transcript(string text)
+    {
+        try { return Said(JsonNode.Parse(text) as JsonObject).Trim(); }
+        catch (Exception e) when (e is JsonException or InvalidOperationException) { throw new ModelException(ModelFailure.BadOutput, L.T("listen.badOutput"), e); }
+    }
+
     /// <returns>Busy: başka bir model yanıt verebilir. Again: aynı modeli biraz sonra yeniden denemek anlamlı.</returns>
-    private async Task<(Hearing? Hearing, ModelException? Error, bool Busy, bool Again)> AskAsync(string json, string model, string key, IReadOnlyList<ListeningClip> clips, CancellationToken ct)
+    private Task<(Hearing? Hearing, ModelException? Error, bool Busy, bool Again)> AskAsync(string json, string model, string key, IReadOnlyList<ListeningClip> clips, CancellationToken ct) => PostAsync(json, key, t => Parse(t, model, clips), ct);
+
+    private async Task<(T? Value, ModelException? Error, bool Busy, bool Again)> PostAsync<T>(string json, string key, Func<string, T> read, CancellationToken ct) where T : class
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
         if (!request.Headers.TryAddWithoutValidation("x-goog-api-key", key)) throw new ModelException(ModelFailure.BadKey, L.T("listen.badKey"));
@@ -100,7 +145,7 @@ public sealed class GeminiListener(ICredentialStore credentials, Func<PilotSetti
         {
             using var response = await (http ?? Shared).SendAsync(request, ct).ConfigureAwait(false);
             var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-            if (response.IsSuccessStatusCode) return (Parse(text, model, clips), null, false, false);
+            if (response.IsSuccessStatusCode) return (read(text), null, false, false);
             var busy = (int)response.StatusCode is 408 or 429 or >= 500;
             // Günlük kota beklemekle açılmaz; öteki modelin kotası ayrıdır.
             return (null, Failed(response.StatusCode, text), busy, busy && !text.Contains("quota_exceeded", StringComparison.Ordinal));
@@ -111,15 +156,20 @@ public sealed class GeminiListener(ICredentialStore credentials, Func<PilotSetti
 
     private static readonly HashSet<string> Blocked = ["safety", "recitation", "language", "prohibited_content", "spii", "blocklist", "content_blocked"];
 
+    /// <summary>Yanıttaki yazı. Geri çevrilen ya da yarım kalan istek hatadır.</summary>
+    private static string Said(JsonObject? o)
+    {
+        var code = LiveGateway.S(o?["errors"]?[0]?["code"]);
+        if (code is not null && Blocked.Contains(code)) throw new ModelException(ModelFailure.Refused, L.T("listen.refused"));
+        if (LiveGateway.S(o?["status"]) is { } status && status != "completed") throw new ModelException(ModelFailure.BadOutput, L.F("listen.unfinished", code ?? status));
+        return string.Concat((o?["steps"] as JsonArray ?? []).Where(s => LiveGateway.S(s?["type"]) == "model_output").SelectMany(s => s!["content"] as JsonArray ?? []).Where(c => LiveGateway.S(c?["type"]) == "text").Select(c => LiveGateway.S(c!["text"])));
+    }
+
     internal static Hearing Parse(string text, string model, IReadOnlyList<ListeningClip> clips)
     {
         try
         {
-            var o = JsonNode.Parse(text) as JsonObject;
-            var code = LiveGateway.S(o?["errors"]?[0]?["code"]);
-            if (code is not null && Blocked.Contains(code)) throw new ModelException(ModelFailure.Refused, L.T("listen.refused"));
-            if (LiveGateway.S(o?["status"]) is { } status && status != "completed") throw new ModelException(ModelFailure.BadOutput, L.F("listen.unfinished", code ?? status));
-            var said = string.Concat((o?["steps"] as JsonArray ?? []).Where(s => LiveGateway.S(s?["type"]) == "model_output").SelectMany(s => s!["content"] as JsonArray ?? []).Where(c => LiveGateway.S(c?["type"]) == "text").Select(c => LiveGateway.S(c!["text"])));
+            var said = Said(JsonNode.Parse(text) as JsonObject);
             var r = JsonNode.Parse(said) as JsonObject ?? throw new JsonException();
             string T(JsonNode? n) => (LiveGateway.S(n) ?? "").Trim();
             var moments = new List<HeardMoment>();

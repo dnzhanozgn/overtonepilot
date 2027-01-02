@@ -13,6 +13,8 @@ public sealed class PilotSettings
     public string GeminiModel { get; set; } = "gemini-helium";
     /// <summary>Kullanıcı bir kez "her zaman" dedi: Pilot'un dinlemesi için ses kopyası her seferinde sorulmadan Google'a gider.</summary>
     public bool AskBeforeListening { get; set; }
+    /// <summary>Kullanıcı, konuşmasının yazıya çevrilmek için Google'a gittiğini okudu ve kabul etti.</summary>
+    public bool VoiceAllowed { get; set; }
     public string? ServerPath { get; set; }
     /// <summary>Live bir kez bağlandı; Control Surface seçimi yapılmış demektir.</summary>
     public bool LiveLinkedOnce { get; set; }

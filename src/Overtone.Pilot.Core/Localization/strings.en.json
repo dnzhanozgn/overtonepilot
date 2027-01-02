@@ -823,5 +823,18 @@
   "links.some": "Connect everything except Suno so Pilot can work at full performance. Suno is optional.",
   "links.live": "Lets Pilot see and change your project.",
   "links.claude": "Pilot's mind. Without a key, chat and suggestions don't work.",
-  "links.gemini": "Pilot's ears. Without a key, it can't hear your music."
+  "links.gemini": "Pilot's ears. Without a key, it can't hear your music or turn your speech into text.",
+  "voice.talk": "Talk (Ctrl+M)",
+  "voice.done": "Finish",
+  "voice.listening": "Listening. I'll send it when you stop talking. Press Esc to cancel.",
+  "voice.writing": "Turning it into text…",
+  "voice.consent": "You can talk to me instead of typing. Your voice goes to Google's Gemini service to be turned into text. The microphone opens only when you press the button, and Pilot doesn't keep the recording. With a free Gemini key, Google may use the audio to improve its products and people may review it.",
+  "voice.start": "Got it, let me talk",
+  "voice.noKey": "Turning what you say into text needs a Gemini API key.",
+  "voice.nothing": "I couldn't hear you. Try again a little closer to the microphone.",
+  "voice.muted": "No sound is coming from the microphone. Check in Windows that the right one is selected and that desktop apps may use it.",
+  "voice.noMic": "The microphone couldn't be opened. Make sure it's plugged in and selected in Windows.",
+  "voice.several": "More than one plan is open. Apply the one you want with the button on its card.",
+  "voice.needsCard": "This plan has a warning to read first. If you agree, press the button on its card.",
+  "cmd.apply": "apply|apply it|apply that|apply this|apply the plan|apply plan|go ahead and apply it|approve|approve it|approve the plan"
 }

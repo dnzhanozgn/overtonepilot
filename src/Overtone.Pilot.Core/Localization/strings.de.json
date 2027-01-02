@@ -823,5 +823,18 @@
   "links.some": "Verbinde alles außer Suno, damit Pilot mit voller Leistung arbeitet. Suno ist optional.",
   "links.live": "Damit Pilot dein Projekt sehen und ändern kann.",
   "links.claude": "Pilots Verstand. Ohne Schlüssel gibt es keinen Chat und keine Vorschläge.",
-  "links.gemini": "Pilots Ohren. Ohne Schlüssel kann er deine Musik nicht hören."
+  "links.gemini": "Pilots Ohren. Ohne Schlüssel kann er deine Musik nicht hören und Gesprochenes nicht in Text umwandeln.",
+  "voice.talk": "Sprechen (Strg+M)",
+  "voice.done": "Fertig",
+  "voice.listening": "Ich höre zu. Wenn du fertig bist, sende ich es. Mit Esc brichst du ab.",
+  "voice.writing": "Ich schreibe es auf…",
+  "voice.consent": "Du kannst mit mir sprechen, statt zu tippen. Deine Stimme geht an Googles Gemini-Dienst und wird dort in Text umgewandelt. Das Mikrofon geht nur an, wenn du die Taste drückst, und Pilot speichert die Aufnahme nicht. Mit einem kostenlosen Gemini-Schlüssel kann Google das Audio zur Verbesserung seiner Produkte nutzen, und Menschen können es prüfen.",
+  "voice.start": "Verstanden, ich spreche",
+  "voice.noKey": "Um Gesprochenes in Text umzuwandeln, braucht Pilot einen Gemini-API-Schlüssel.",
+  "voice.nothing": "Ich habe dich nicht gehört. Versuch es noch mal etwas näher am Mikrofon.",
+  "voice.muted": "Vom Mikrofon kommt kein Ton. Prüf in Windows, ob das richtige ausgewählt ist und Desktop-Apps es benutzen dürfen.",
+  "voice.noMic": "Das Mikrofon ließ sich nicht öffnen. Prüf, ob es angeschlossen und in Windows ausgewählt ist.",
+  "voice.several": "Es sind mehrere Pläne offen. Wende den gewünschten mit der Taste auf seiner Karte an.",
+  "voice.needsCard": "Bei diesem Plan gibt es einen Hinweis, den du zuerst lesen solltest. Wenn du einverstanden bist, drück die Taste auf der Karte.",
+  "cmd.apply": "anwenden|plan anwenden|wende es an|wende das an|wende den plan an|bestätigen|plan bestätigen|ich bestätige"
 }

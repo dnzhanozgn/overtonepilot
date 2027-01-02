@@ -165,7 +165,8 @@ public partial class MainWindow : Window
     private void OnStateChanged(object? sender, EventArgs e)
     {
         ShowMono(WindowState == WindowState.Minimized && _vm.IsMonoShown);
-        if (WindowState == WindowState.Minimized) return;
+        // Ekranda yalnız Mono varken mikrofon açık kalmaz.
+        if (WindowState == WindowState.Minimized) { _vm.CancelVoice(); return; }
         _shownAs = WindowState;
         var max = WindowState == WindowState.Maximized;
         // Ekranı kaplayan pencere, boyutlandırma payı kadar ekran dışına taşar.

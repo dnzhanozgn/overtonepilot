@@ -823,5 +823,18 @@
   "links.some": "Collega tutto tranne Suno perché Pilot lavori al massimo. Suno è facoltativo.",
   "links.live": "Permette a Pilot di vedere e modificare il tuo progetto.",
   "links.claude": "La mente di Pilot. Senza una chiave non ci sono chat né suggerimenti.",
-  "links.gemini": "Le orecchie di Pilot. Senza una chiave non sente la tua musica."
+  "links.gemini": "Le orecchie di Pilot. Senza una chiave non sente la tua musica e non può trascrivere quello che dici.",
+  "voice.talk": "Parla (Ctrl+M)",
+  "voice.done": "Fine",
+  "voice.listening": "Ti ascolto. Invio quando smetti di parlare. Premi Esc per annullare.",
+  "voice.writing": "Lo trascrivo…",
+  "voice.consent": "Puoi parlarmi invece di scrivere. La tua voce va al servizio Gemini di Google per essere trascritta. Il microfono si apre solo quando premi il pulsante e Pilot non conserva la registrazione. Con una chiave Gemini gratuita, Google può usare l'audio per migliorare i suoi prodotti e delle persone possono esaminarlo.",
+  "voice.start": "Ho capito, parlo",
+  "voice.noKey": "Per trascrivere quello che dici serve una chiave API Gemini.",
+  "voice.nothing": "Non ti ho sentito. Riprova un po' più vicino al microfono.",
+  "voice.muted": "Dal microfono non arriva alcun suono. Controlla in Windows che sia scelto quello giusto e che le app desktop possano usarlo.",
+  "voice.noMic": "Non è stato possibile aprire il microfono. Controlla che sia collegato e scelto in Windows.",
+  "voice.several": "C'è più di un piano aperto. Applica quello che vuoi con il pulsante sulla sua scheda.",
+  "voice.needsCard": "Questo piano ha un avviso da leggere prima. Se sei d'accordo, premi il pulsante sulla sua scheda.",
+  "cmd.apply": "applica|applicalo|applica il piano|approva|approva il piano|approvo"
 }

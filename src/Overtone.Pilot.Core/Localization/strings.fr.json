@@ -823,5 +823,18 @@
   "links.some": "Connecte tout sauf Suno pour que Pilot travaille à pleine puissance. Suno est facultatif.",
   "links.live": "Permet à Pilot de voir et de modifier ton projet.",
   "links.claude": "L'esprit de Pilot. Sans clé, ni discussion ni suggestions.",
-  "links.gemini": "Les oreilles de Pilot. Sans clé, il n'entend pas ta musique."
+  "links.gemini": "Les oreilles de Pilot. Sans clé, il n'entend pas ta musique et ne peut pas transcrire ce que tu dis.",
+  "voice.talk": "Parler (Ctrl+M)",
+  "voice.done": "Terminer",
+  "voice.listening": "J'écoute. J'envoie dès que tu as fini de parler. Échap pour annuler.",
+  "voice.writing": "Je mets ça par écrit…",
+  "voice.consent": "Tu peux me parler au lieu d'écrire. Ta voix est envoyée au service Gemini de Google pour être transcrite. Le micro ne s'ouvre que lorsque tu appuies sur le bouton et Pilot ne garde pas l'enregistrement. Avec une clé Gemini gratuite, Google peut utiliser l'audio pour améliorer ses produits et des personnes peuvent l'examiner.",
+  "voice.start": "Compris, je parle",
+  "voice.noKey": "Pour transcrire ce que tu dis, il faut une clé API Gemini.",
+  "voice.nothing": "Je ne t'ai pas entendu. Réessaie un peu plus près du micro.",
+  "voice.muted": "Aucun son n'arrive du micro. Vérifie dans Windows que le bon micro est choisi et que les applications de bureau peuvent l'utiliser.",
+  "voice.noMic": "Impossible d'ouvrir le micro. Vérifie qu'il est branché et choisi dans Windows.",
+  "voice.several": "Plusieurs plans sont ouverts. Applique celui que tu veux avec le bouton de sa carte.",
+  "voice.needsCard": "Ce plan contient un avertissement à lire d'abord. Si tu es d'accord, appuie sur le bouton de sa carte.",
+  "cmd.apply": "applique|appliquer|applique-le|applique ça|applique le plan|appliquer le plan|approuve le plan|j'approuve|je valide"
 }

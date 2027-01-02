@@ -3,7 +3,7 @@
         Title="Overtone Pilot" MinWidth="420" MinHeight="480" Background="{StaticResource Bg}" Foreground="{StaticResource Text}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" UseLayoutRounding="True"
         Topmost="{Binding IsTopmost}" AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver" SizeChanged="OnSizeChanged" StateChanged="OnStateChanged">
   <WindowChrome.WindowChrome><WindowChrome CaptionHeight="52" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False"/></WindowChrome.WindowChrome>
-  <Window.InputBindings><KeyBinding Key="Escape" Command="{Binding StopCommand}"/></Window.InputBindings>
+  <Window.InputBindings><KeyBinding Key="Escape" Command="{Binding StopCommand}"/><KeyBinding Key="M" Modifiers="Control" Command="{Binding TalkCommand}"/></Window.InputBindings>
   <Window.Resources>
     <DataTemplate DataType="{x:Type v:TextItem}">
       <Border x:Name="C" Margin="0,0,0,24" s:Motion.Enter="14" AutomationProperties.Name="{Binding Author}">
@@ -372,6 +372,7 @@
               <TextBlock Text="{Binding ManualError}" TextWrapping="Wrap" Foreground="{StaticResource Orange}" Visibility="{Binding ManualError, Converter={StaticResource Vis}}"/>
             </StackPanel>
           </Border>
+            <TextBlock Text="{Binding VoiceText}" Style="{StaticResource Small}" Margin="10,2,10,2" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Visibility="{Binding VoiceText, Converter={StaticResource Vis}}"/>
             <TextBlock Text="{Binding BusyText}" Style="{StaticResource Small}" Margin="10,2,10,2" Visibility="{Binding BusyText, Converter={StaticResource Vis}}"/>
               <StackPanel Orientation="Horizontal" Margin="10,0,0,4" Visibility="{Binding HasFrame, Converter={StaticResource Vis}}"><TextBlock Text="{Binding FrameText}" FontSize="13" VerticalAlignment="Center"/><Button Style="{StaticResource Link}" Content="✕" Command="{Binding RemoveFrameCommand}" ToolTip="{s:T ui.remove}" AutomationProperties.Name="{s:T ui.remove}"/></StackPanel>
               <Grid Margin="10,6,10,12">
@@ -392,6 +393,10 @@
                   <Path Style="{StaticResource Arrow}" s:Motion.Nudge="2.5"/>
                 </Button>
                 <Button DockPanel.Dock="Right" Style="{StaticResource Btn}" s:Motion.Appear="True" Content="{s:T ui.stop}" Command="{Binding StopCommand}" Margin="0" ToolTip="Esc" Background="{StaticResource Text}" Foreground="{StaticResource Bg}" Visibility="{Binding IsBusy, Converter={StaticResource Vis}}"/>
+                <Grid DockPanel.Dock="Right" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="{Binding CanTalk, Converter={StaticResource Vis}}">
+                  <Ellipse Width="36" Height="36" Stroke="{StaticResource Overtone}" StrokeThickness="2" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5" Visibility="{Binding IsListening, Converter={StaticResource Vis}}"><Ellipse.RenderTransform><ScaleTransform ScaleX="{Binding VoiceRing}" ScaleY="{Binding VoiceRing}"/></Ellipse.RenderTransform></Ellipse>
+                  <Button x:Name="TalkBtn" Style="{StaticResource Round}" Command="{Binding TalkCommand}" ToolTip="{Binding TalkText}" AutomationProperties.Name="{Binding TalkText}"><Path Style="{StaticResource Mic}"/></Button>
+                </Grid>
                 <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="{s:T ui.letListen}" ToolTip="{s:T ui.listenSectionHint}" Command="{Binding ListenSectionCommand}" Visibility="{Binding CanListenSection, Converter={StaticResource Vis}}" Padding="8,7" Margin="0,0,4,0" VerticalAlignment="Center"/>
                 <Button x:Name="SpeedBtn" DockPanel.Dock="Left" Style="{StaticResource Btn}" Command="{Binding NextSpeedCommand}" ToolTip="{Binding SpeedHint}" AutomationProperties.Name="{Binding SpeedText}" Padding="11,7,13,7" Margin="8,0,0,0" VerticalAlignment="Center">
                   <StackPanel Orientation="Horizontal">
