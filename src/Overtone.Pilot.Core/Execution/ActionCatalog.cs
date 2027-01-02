@@ -5,7 +5,7 @@ using Overtone.Pilot.Core.Mcp;
 
 namespace Overtone.Pilot.Core.Execution;
 
-public enum ActionKind { Settings, AddsTracks, AddsDevice, WritesClip, WritesArrangement, Passing, Permanent, Bridge }
+public enum ActionKind { Settings, AddsTracks, AddsDevice, WritesClip, WritesArrangement, Passing, Permanent, Bridge, Automation, Routing, Moves }
 
 /// <summary>
 /// AbletonMCP'nin yazan araçları ve Pilot'un onları nasıl ele aldığı. Tabloda olmayan araç çalıştırılmaz;
@@ -23,11 +23,11 @@ public static class ActionCatalog
         ["duplicate_to_arrangement"] = ActionKind.WritesArrangement,
         ["transport"] = ActionKind.Passing, ["clip_playback"] = ActionKind.Passing, ["preview_browser"] = ActionKind.Passing,
         ["delete_track"] = ActionKind.Permanent, ["delete_device"] = ActionKind.Permanent, ["delete_clip"] = ActionKind.Permanent, ["delete_scene"] = ActionKind.Permanent, ["delete_arrangement_clip"] = ActionKind.Permanent,
-        ["write_automation"] = ActionKind.Permanent, ["clear_automation"] = ActionKind.Permanent, ["create_locator"] = ActionKind.Permanent, ["manage_scene"] = ActionKind.Permanent,
-        ["set_drum_pad"] = ActionKind.Permanent, ["rack_variation"] = ActionKind.Permanent, ["set_simpler_playback_mode"] = ActionKind.Permanent, ["replace_simpler_sample"] = ActionKind.Permanent,
+        ["write_automation"] = ActionKind.Automation, ["clear_automation"] = ActionKind.Automation, ["create_locator"] = ActionKind.Permanent, ["manage_scene"] = ActionKind.Permanent,
+        ["set_drum_pad"] = ActionKind.Settings, ["rack_variation"] = ActionKind.Permanent, ["set_simpler_playback_mode"] = ActionKind.Permanent, ["replace_simpler_sample"] = ActionKind.Permanent,
         ["copy_arrangement_clip"] = ActionKind.Bridge, ["move_arrangement_clip"] = ActionKind.Bridge, ["set_arrangement_clip"] = ActionKind.Bridge, ["write_arrangement_notes"] = ActionKind.Bridge,
         ["edit_warp_markers"] = ActionKind.Bridge, ["create_arrangement_clip"] = ActionKind.Bridge, ["edit_locator"] = ActionKind.Bridge,
-        ["set_device_routing"] = ActionKind.Permanent, ["set_plugin_state"] = ActionKind.Permanent, ["move_device"] = ActionKind.Permanent, ["insert_rack_chain"] = ActionKind.Permanent,
+        ["set_device_routing"] = ActionKind.Routing, ["set_plugin_state"] = ActionKind.Permanent, ["move_device"] = ActionKind.Moves, ["insert_rack_chain"] = ActionKind.Permanent,
     };
 
     /// <summary>Müziği değiştirmeyen, sonraki adımların dayanmadığı araçlar. Live bunlardan birini reddederse plan sürer.</summary>
@@ -93,6 +93,34 @@ public static class ActionCatalog
         Add("dst_track_index", "dst_track_type");
         Add("dst_track", null);
         return [.. list.Distinct()];
+    }
+
+    /// <summary>Çağrının hedef aldığı, zincirde zaten duran cihaz: kanalın adresi ve cihazın sırası. Rack içine eklenen cihazda hedef rack'tir.</summary>
+    public static (JsonObject Where, int Device)? Target(string tool, JsonObject a)
+    {
+        var (track, type, device) = tool switch
+        {
+            "move_device" => ("src_track_index", "src_track_type", "src_device_index"),
+            "insert_device" => ("track_index", "track_type", "rack_index"),
+            "load_browser_item" => ("", "", ""),
+            _ => ("track_index", "track_type", "device_index"),
+        };
+        if (device.Length == 0 || LiveGateway.I(a[device]) is not { } i) return null;
+        return (new() { ["track_index"] = LiveGateway.I(a[track]) ?? 0, ["track_type"] = LiveGateway.S(a[type]) ?? "track" }, i);
+    }
+
+    /// <summary>
+    /// İstenen yönlendirme, Live'ın sunduğu adlardan hangisi? Live kanal adının başına sıra numarası koyabilir ("3-Kick"); ad yine tek bir
+    /// seçeneğe uyuyorsa o seçilir. Birden çok seçenek uyuyorsa tahmin edilmez.
+    /// </summary>
+    public static string? Pick(IEnumerable<string> options, string wanted)
+    {
+        var all = options.Distinct().ToList();
+        static string Bare(string s) => s.TrimStart("0123456789".ToCharArray()) is ['-' or ' ', .. var rest] && s.Length > 0 && char.IsDigit(s[0]) ? rest.Trim() : s.Trim();
+        if (all.Contains(wanted)) return wanted;
+        foreach (var by in new Func<string, bool>[] { o => o.Equals(wanted.Trim(), StringComparison.OrdinalIgnoreCase), o => Bare(o).Equals(Bare(wanted), StringComparison.OrdinalIgnoreCase) })
+            if (all.Where(by).ToList() is { Count: > 0 } hit) return hit.Count == 1 ? hit[0] : null;
+        return null;
     }
 
     /// <summary>Bütün kanalları birden etkileyen araçlar; tek bir kilit bile varsa çalışmaz.</summary>

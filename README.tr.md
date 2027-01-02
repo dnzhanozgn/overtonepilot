@@ -229,7 +229,7 @@ Pilot Live 11 Suite'te de çalışır; bağlanınca açılış ekranı bazı öz
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-Betik testleri çalıştırır ve paketi `publish\win-x64` klasörüne üretir. `-SkipTests` yalnız paketler, `-Zip` paylaşılacak ZIP dosyasını, `-Setup` kurulum dosyasını da üretir. `installer\test.ps1` kurulumu gerçekten kurup güncelleyerek ve kaldırarak dener. `v0.2.29` gibi bir etiket gönderilince GitHub aynı betikle paketi derleyip Releases sayfasına koyar. `-Live`, açık Live setini salt okunur sınayan testi de ekler.
+Betik testleri çalıştırır ve paketi `publish\win-x64` klasörüne üretir. `-SkipTests` yalnız paketler, `-Zip` paylaşılacak ZIP dosyasını, `-Setup` kurulum dosyasını da üretir. `installer\test.ps1` kurulumu gerçekten kurup güncelleyerek ve kaldırarak dener. `v0.2.30` gibi bir etiket gönderilince GitHub aynı betikle paketi derleyip Releases sayfasına koyar. `-Live`, açık Live setini salt okunur sınayan testi de ekler.
 
 Yeni sürümden önce gerçek Live'da yazma denemesi: Live'da yeni, boş bir set aç (istersen `Pilot Deneme` adıyla kaydet), sonra `.\build.ps1 -LiveYazma` çalıştır. Deneme kanal, cihaz, klip, aranjman ve mastering zinciri kurup hepsini geri alır. Her yazmadan önce açık set yeniden okunur; başka bir kayıtlı proje, içi dolu bir set ya da deneme sürerken açılan yeni bir set ise hiçbir şey yazılmaz. Çalma, kayıt ve kaydetme kapalıdır.
 
@@ -259,9 +259,9 @@ Pilot basit bir istekle başladı: hazır beat basan bir robot değil, odada ger
 
 Bugüne kadar içine girenler:
 
-- **416 otomatik test** ve köprü için 19 test daha: yinelenen kanal adları, kilitli hedefler, yarım kalan planlar, zaman aşımı, seçici geri alma.
+- **432 otomatik test** ve köprü için 19 test daha: yinelenen kanal adları, kilitli hedefler, yarım kalan planlar, zaman aşımı, seçici geri alma.
 - Uygulama, köprü ve testlerle birlikte **yaklaşık 19 bin satır** kod.
-- Kick ve bastan faza, groove'dan mastering'e **39 uzmanlık kılavuzu**.
+- Kick ve bastan faza, groove'dan mastering'e ve Live kullanımına **49 uzmanlık kılavuzu**.
 - **11 arayüz dili.**
 - **Ölçülmüş hız.** Üç seçenekli planın denetimi gerçek bir Live setinde 1,15 saniyeden 0,37 saniyeye indi.
 - Poz poz çizilmiş, kendi küçük hareketleri olan ve tempoya göre dans eden **Mono**.

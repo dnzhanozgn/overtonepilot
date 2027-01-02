@@ -13,7 +13,8 @@ public sealed class ActionState(LiveGateway live)
 {
     private static JsonObject Pick(JsonObject a, params string[] keys) => new(keys.Where(k => a[k] is not null).Select(k => KeyValuePair.Create(k, a[k]?.DeepClone())));
 
-    private static readonly HashSet<string> Address = ["track_index", "track_type", "clip_index", "device_index", "chain_index", "chain_device_index", "expected_track_id"];
+    private static readonly HashSet<string> Address = ["track_index", "track_type", "clip_index", "device_index", "chain_index", "chain_device_index", "expected_track_id", "note"];
+    public static readonly string[] Routes = ["input_routing_type", "input_routing_channel", "output_routing_type", "output_routing_channel"];
 
     /// <summary>Ayar çağrısının istediği değerler, okunan hücrelerle aynı anahtarlarla.</summary>
     public static Dictionary<string, JsonNode?> Wanted(string tool, JsonObject a)
@@ -56,10 +57,23 @@ public sealed class ActionState(LiveGateway live)
                 if (LiveGateway.D(on?["value"]) is { } v) cells["enabled"] = new(v > 0.5, null, "enabled");
                 return (cells, null);
             case "set_track_settings":
-                var t = await live.ReadRawAsync("get_track_info", Pick(a, "track_index", "track_type"), ct).ConfigureAwait(false);
+                var ask = Pick(a, "track_index", "track_type");
+                // Yönlendirme ve monitör ayrıca istenmezse okunmaz; okunmayan ayar geri alınamaz.
+                if (wanted.Keys.Any(k => k == "monitoring" || Routes.Contains(k)) && ((string?)a["track_type"] ?? "track") == "track") ask["include_routing"] = true;
+                var t = await live.ReadRawAsync("get_track_info", ask, ct).ConfigureAwait(false);
                 foreach (var k in wanted.Keys)
+                    if (k == "monitoring") { if (t["routing"] is JsonObject m) Take(m, k, k); }
+                    else if (Routes.Contains(k)) { if (t["routing"]?[k] is JsonObject way) Take(way, k, "display_name"); }
+                    else
                     if (k.StartsWith("sends.", StringComparison.Ordinal)) { if (t["sends"] is JsonArray s && int.TryParse(k[6..], out var i) && i < s.Count) cells[k] = new(s[i]?.DeepClone(), null, k); }
                     else Take(t, k, k == "pan" ? "panning" : k);
+                return (cells, null);
+            case "set_drum_pad":
+                var note = LiveGateway.I(a["note"]);
+                var pad = ((await live.ReadRawAsync("get_rack_info", new() { ["track_index"] = a["track_index"]?.DeepClone(), ["device_index"] = a["device_index"]?.DeepClone(), ["kind"] = "drum_pads" }, ct).ConfigureAwait(false))["pads"] as JsonArray ?? [])
+                    .OfType<JsonObject>().FirstOrDefault(x => LiveGateway.I(x["note"]) == note);
+                if (pad is null) return (cells, L.F("action.noPad", note));
+                foreach (var k in wanted.Keys) Take(pad, k, k);
                 return (cells, null);
             case "set_session_settings":
                 var o = await live.ReadRawAsync("get_session_info", [], ct).ConfigureAwait(false);
@@ -97,6 +111,56 @@ public sealed class ActionState(LiveGateway live)
     {
         try { return await live.ReadRawAsync("get_clip_info", new() { ["track_index"] = track, ["clip_index"] = slot }, ct).ConfigureAwait(false); }
         catch (LiveToolException e) when (e.Error.Message.Contains("No clip", StringComparison.OrdinalIgnoreCase)) { return null; }
+    }
+
+    /// <summary>
+    /// Session klibindeki parametre otomasyonu. Klip boyunca eşit aralıkla örneklenir; basamak sınırında Live eski değeri verebildiği için
+    /// örnekler sınırlara denk gelmeyecek biçimde kaydırılır.
+    /// </summary>
+    public async Task<(bool Has, JsonArray Samples, double? Min, double? Max)> EnvelopeAsync(JsonObject a, CancellationToken ct)
+    {
+        const int count = 240;
+        var clip = await ClipAsync(LiveGateway.I(a["track_index"]) ?? 0, LiveGateway.I(a["clip_index"]) ?? 0, ct).ConfigureAwait(false) ?? throw Empty();
+        var end = new[] { "end_marker", "loop_end", "length" }.Select(k => LiveGateway.D(clip[k])).FirstOrDefault(x => x is > 0) ?? throw Empty();
+        var ask = Pick(a, "track_index", "clip_index", "device_index", "parameter");
+        ask["times"] = new JsonArray([.. Enumerable.Range(0, count).Select(i => (JsonNode)Math.Round((i + 0.37) * end / count, 6))]);
+        var r = await live.ReadRawAsync("read_automation", ask, ct).ConfigureAwait(false);
+        return (LiveGateway.B(r["has_envelope"]), new([.. (r["samples"] as JsonArray ?? []).Select(x => x?["value"]?.DeepClone())]), LiveGateway.D(r["min"]), LiveGateway.D(r["max"]));
+    }
+
+    private static LiveToolException Empty() => new("read_automation", new("AbletonCommandError", L.T("action.emptySlot"), MayHaveApplied: false));
+    public static bool SameSamples(JsonNode? a, JsonNode? b) => a is JsonArray x && b is JsonArray y && x.Count == y.Count && x.Zip(y).All(p => Same(p.First, p.Second, 1e-4));
+
+    /// <summary>Cihazın yan zincir girişi ve seçilebilecek adlar.</summary>
+    public async Task<(string? Type, string? Channel, List<string> Types, List<string> Channels)> RoutingAsync(JsonObject a, CancellationToken ct)
+    {
+        var r = await live.ReadRawAsync("get_device_routing", Pick(a, "track_index", "device_index"), ct).ConfigureAwait(false);
+        static List<string> All(JsonNode? n) => [.. (n as JsonArray ?? []).Select(LiveGateway.S).OfType<string>()];
+        return (LiveGateway.S(r["input_routing_type"]), LiveGateway.S(r["input_routing_channel"]), All(r["available_input_routing_types"]), All(r["available_input_routing_channels"]));
+    }
+
+    /// <summary>Kanal yönlendirmesinde istenen adları Live'ın sunduğu adlarla eşler. Eşi olmayan ilk adı ve seçenekleri döndürür.</summary>
+    public async Task<(string Name, List<string> Options)?> MatchRoutesAsync(JsonObject a, CancellationToken ct)
+    {
+        if (!Routes.Any(k => a[k] is not null) || ((string?)a["track_type"] ?? "track") != "track") return null;
+        var t = (await live.ReadRawAsync("get_track_info", new() { ["track_index"] = a["track_index"]?.DeepClone(), ["include_routing"] = true }, ct).ConfigureAwait(false))["routing"];
+        foreach (var k in Routes)
+        {
+            // Kanal seçenekleri türe bağlıdır; tür aynı çağrıda değişiyorsa henüz bilinmez.
+            if (LiveGateway.S(a[k]) is not { } want || k.EndsWith("channel", StringComparison.Ordinal) && a[k.Replace("channel", "type")] is not null) continue;
+            var options = (t?["available_" + k + "s"] as JsonArray ?? []).Select(x => LiveGateway.S(x?["display_name"])).OfType<string>().ToList();
+            if (ActionCatalog.Pick(options, want) is not { } name) return (want, options);
+            a[k] = name;
+        }
+        return null;
+    }
+
+    /// <summary>Rack zincirleri ve içlerindeki cihazların adları. Yalnız normal kanallarda okunur, başka yerde null.</summary>
+    public async Task<List<List<string>>?> ChainsAsync(JsonObject where, int rack, CancellationToken ct)
+    {
+        if (((string?)where["track_type"] ?? "track") != "track") return null;
+        var r = await live.ReadRawAsync("get_rack_info", new() { ["track_index"] = where["track_index"]?.DeepClone(), ["device_index"] = rack, ["kind"] = "chains" }, ct).ConfigureAwait(false);
+        return [.. (r["chains"] as JsonArray ?? []).Select(c => (c?["devices"] as JsonArray ?? []).Select(d => LiveGateway.S(d?["name"]) ?? "").ToList())];
     }
 
     public async Task<JsonArray?> NotesAsync(int track, int slot, CancellationToken ct)

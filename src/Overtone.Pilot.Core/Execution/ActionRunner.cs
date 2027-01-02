@@ -68,6 +68,11 @@ public sealed class ActionRunner(LiveGateway live, ActionJournal journal, LockBo
         JsonObject? clip = null;
         JsonArray? notes = null;
         string? name = null;
+        var had = false;
+        List<List<string>>? chains = null;
+        List<string>? target = null;
+        (string? Type, string? Channel, List<string> Types, List<string> Channels)? route = null;
+        var returns = 0;
         var slot = kind == ActionKind.WritesClip ? ActionCatalog.Slot(s.Tool, a) : null;
         try
         {
@@ -82,15 +87,38 @@ public sealed class ActionRunner(LiveGateway live, ActionJournal journal, LockBo
                 ids.Add(n.Tracks[t.Index].Id);
                 name ??= n.Tracks[t.Index].Name;
             }
-            if (s.DeviceName is not null && LiveGateway.I(a["device_index"]) is { } di && (await _state.DevicesAsync(a, ct).ConfigureAwait(false)).ElementAtOrDefault(di) != s.DeviceName) return Fail(ActionOutcome.Stale, L.F("action.deviceMoved", s.DeviceName));
+            returns = n.Returns.Count;
+            if (s.DeviceName is not null && ActionCatalog.Target(s.Tool, a) is var (at, di) && (await _state.DevicesAsync(at, ct).ConfigureAwait(false)).ElementAtOrDefault(di) != s.DeviceName) return Fail(ActionOutcome.Stale, L.F("action.deviceMoved", s.DeviceName));
             switch (kind)
             {
                 case ActionKind.Settings:
+                    if (s.Tool == "set_track_settings" && await _state.MatchRoutesAsync(a, ct).ConfigureAwait(false) is { } lost) return Fail(ActionOutcome.Blocked, L.F("action.noRoute", lost.Name, string.Join(", ", lost.Options.Take(40))));
                     (cells, var problem) = await _state.ReadAsync(s.Tool, a, ct).ConfigureAwait(false);
                     if (problem is not null) return Fail(ActionOutcome.Blocked, problem);
                     foreach (var (k, old) in s.Before ?? new Dictionary<string, ActionCell>())
                         if (!cells.TryGetValue(k, out var c) || !ActionState.Same(old.Value, c.Value)) return Fail(ActionOutcome.Stale, L.F("exec.valueChanged", ActionState.Show(old), cells.TryGetValue(k, out var now) ? ActionState.Show(now) : "–"));
                     break;
+                case ActionKind.Automation:
+                    had = (await _state.EnvelopeAsync(a, ct).ConfigureAwait(false)).Has;
+                    // Onaydan sonra çizilen otomasyonun üstüne yazılmaz.
+                    if (had && s.Warning is null) return Fail(ActionOutcome.Stale, L.F("action.automationAppeared", a["parameter"]));
+                    devices = await _state.DevicesAsync(a, ct).ConfigureAwait(false);
+                    break;
+                case ActionKind.Routing:
+                    var way = await _state.RoutingAsync(a, ct).ConfigureAwait(false);
+                    route = way;
+                    if (s.Before is { } b && (!ActionState.Same(b["type"].Value, way.Type) || !ActionState.Same(b["channel"].Value, way.Channel))) return Fail(ActionOutcome.Stale, L.F("exec.valueChanged", ActionState.Show(b["type"]), way.Type));
+                    var options = (string?)a["field"] == "input_routing_type" ? way.Types : way.Channels;
+                    if (ActionCatalog.Pick(options, (string?)a["display_name"] ?? "") is not { } offered) return Fail(ActionOutcome.Blocked, L.F("action.noRoute", a["display_name"], string.Join(", ", options.Take(40))));
+                    a["display_name"] = offered;
+                    devices = await _state.DevicesAsync(a, ct).ConfigureAwait(false);
+                    break;
+                case ActionKind.Moves:
+                    devices = await _state.DevicesAsync(ActionCatalog.Target(s.Tool, a)!.Value.Where, ct).ConfigureAwait(false);
+                    target = await _state.DevicesAsync(Destination(a), ct).ConfigureAwait(false);
+                    break;
+                case ActionKind.Permanent when s.Tool == "insert_rack_chain": chains = await _state.ChainsAsync(a, LiveGateway.I(a["device_index"]) ?? 0, ct).ConfigureAwait(false); break;
+                case ActionKind.AddsDevice when a["rack_index"] is not null: chains = await _state.ChainsAsync(a, LiveGateway.I(a["rack_index"]) ?? 0, ct).ConfigureAwait(false); break;
                 case ActionKind.AddsDevice: devices = await _state.DevicesAsync(a, ct).ConfigureAwait(false); break;
                 case ActionKind.WritesClip:
                     clip = await _state.ClipAsync(slot!.Value.Track, slot.Value.Slot, ct).ConfigureAwait(false);
@@ -109,7 +137,7 @@ public sealed class ActionRunner(LiveGateway live, ActionJournal journal, LockBo
                     var start = LiveGateway.D(a["destination_time"]) ?? 0;
                     var length = LiveGateway.D((await _state.ClipAsync(s.Tracks[0].Index, LiveGateway.I(a["clip_index"]) ?? 0, ct).ConfigureAwait(false))?["length"]);
                     if (length is null) return Fail(ActionOutcome.Blocked, L.T("action.emptySlot"));
-                    if (s.Warning is null && clips.Any(c => c.Item2 < start + length - 1e-6 && c.Item3 > start + 1e-6)) return Fail(ActionOutcome.Stale, L.T("action.rangeTaken"));
+                    if ((s.Warning is null || s.Reversible) && clips.Any(c => c.Item2 < start + length - 1e-6 && c.Item3 > start + 1e-6)) return Fail(ActionOutcome.Stale, L.T("action.rangeTaken"));
                     break;
             }
         }
@@ -153,7 +181,16 @@ public sealed class ActionRunner(LiveGateway live, ActionJournal journal, LockBo
                 journal.Record(record with { Status = JournalStatus.Unknown, Note = L.T("action.setMoved") });
                 return Fail(ActionOutcome.Unknown, L.T("action.setMoved"));
             }
-            var (outcome, message, undo) = await VerifyAsync(s, a, kind, order, after, cells, devices, clips, clip, notes, slot, ids, reply).ConfigureAwait(false);
+            var (outcome, message, undo) = kind switch
+            {
+                ActionKind.Automation => await AutomatedAsync(s, a, had, devices!).ConfigureAwait(false),
+                ActionKind.Routing => await RoutedAsync(s, a, route!.Value, devices!).ConfigureAwait(false),
+                ActionKind.Moves => await MovedAsync(a, devices!, target!).ConfigureAwait(false),
+                _ when s.Tool == "insert_rack_chain" || a["rack_index"] is not null => await RackedAsync(s, a, chains, reply).ConfigureAwait(false),
+                _ when s.Tool == "create_track" && (string?)a["kind"] == "return" => after.Returns.Count != returns + 1 ? (ActionOutcome.Mismatch, L.T("action.noNewTrack"), null)
+                    : (ActionOutcome.Verified, L.F("action.addedTracks", after.Returns[^1]), new ActionUndo(UndoKind.Return, new() { ["index"] = returns, ["name"] = after.Returns[^1] })),
+                _ => await VerifyAsync(s, a, kind, order, after, cells, devices, clips, clip, notes, slot, ids, reply).ConfigureAwait(false),
+            };
             // Live, klibi yerleştirirken imleci de oraya taşır; geri alma onu eski yerine koyabilsin diye iki konum da saklanır.
             if (undo is not null && cursor is { } from && await live.GetSessionAsync(CancellationToken.None).ConfigureAwait(false) is { IsPlaying: false } moved && Math.Abs(moved.SongTime - from) > 1e-3) (undo.Data["cursor_old"], undo.Data["cursor_left"]) = (from, moved.SongTime);
             record = record with { Status = outcome == ActionOutcome.Mismatch ? JournalStatus.Mismatch : JournalStatus.Verified, Undo = undo, Note = message };
@@ -354,6 +391,51 @@ public sealed class ActionRunner(LiveGateway live, ActionJournal journal, LockBo
         catch (Exception e) when (e is LiveToolException or McpException) { }
     }
 
+    private static JsonObject Destination(JsonObject a) => new() { ["track_index"] = LiveGateway.I(a["dst_track_index"]) ?? 0, ["track_type"] = LiveGateway.S(a["dst_track_type"]) ?? "track" };
+
+    private async Task<(ActionOutcome, string, ActionUndo?)> AutomatedAsync(ActionStep s, JsonObject a, bool had, List<string> devices)
+    {
+        var now = await _state.EnvelopeAsync(a, CancellationToken.None).ConfigureAwait(false);
+        if (s.Tool == "clear_automation") return now.Has ? (ActionOutcome.Mismatch, L.T("action.stillThere"), null) : (ActionOutcome.Verified, L.T("action.verified"), null);
+        if (!now.Has) return (ActionOutcome.Mismatch, L.F("action.noAutomation", a["parameter"]), null);
+        // Üstüne yazılan çizim Live'dan nokta nokta geri okunamaz; yalnız boşken yazılan otomasyon geri alınır.
+        return (ActionOutcome.Verified, L.T("action.verified"), had ? null : new(UndoKind.Automation, new() { ["left"] = now.Samples, ["device"] = devices.ElementAtOrDefault(LiveGateway.I(a["device_index"]) ?? 0) }));
+    }
+
+    private async Task<(ActionOutcome, string, ActionUndo?)> RoutedAsync(ActionStep s, JsonObject a, (string? Type, string? Channel, List<string>, List<string>) old, List<string> devices)
+    {
+        var now = await _state.RoutingAsync(a, CancellationToken.None).ConfigureAwait(false);
+        var undo = old.Type is null ? null : new ActionUndo(UndoKind.Routing, new() { ["old"] = new JsonArray(old.Type, old.Channel), ["left"] = new JsonArray(now.Type, now.Channel), ["device"] = devices.ElementAtOrDefault(LiveGateway.I(a["device_index"]) ?? 0) });
+        var got = (string?)a["field"] == "input_routing_type" ? now.Type : now.Channel;
+        return got == (string?)a["display_name"] ? (ActionOutcome.Verified, L.T("action.verified"), undo) : (ActionOutcome.Mismatch, L.F("exec.mismatch", a["display_name"], got ?? "–"), undo);
+    }
+
+    private async Task<(ActionOutcome, string, ActionUndo?)> MovedAsync(JsonObject a, List<string> from, List<string> to)
+    {
+        var (src, at) = ActionCatalog.Target("move_device", a)!.Value;
+        var dst = Destination(a);
+        var same = JsonNode.DeepEquals(src, dst) || (string?)src["track_type"] == "master" && (string?)dst["track_type"] == "master";
+        var rest = from.Where((_, i) => i != at).ToList();
+        if (same) to = rest;
+        var index = LiveGateway.I(a["dst_device_index"]) is >= 0 and var x ? Math.Min(x, to.Count) : to.Count;
+        List<string> want = [.. to.Take(index), from[at], .. to.Skip(index)];
+        var now = await _state.DevicesAsync(dst, CancellationToken.None).ConfigureAwait(false);
+        if (!now.SequenceEqual(want) || !same && !(await _state.DevicesAsync(src, CancellationToken.None).ConfigureAwait(false)).SequenceEqual(rest)) return (ActionOutcome.Mismatch, L.F("action.devicesNow", string.Join(", ", now)), null);
+        return (ActionOutcome.Verified, L.F("action.devicesNow", string.Join(", ", now)), same ? new(UndoKind.Move, new() { ["type"] = src["track_type"]?.DeepClone(), ["track"] = src["track_index"]?.DeepClone(), ["from"] = index, ["to"] = at, ["left"] = new JsonArray([.. now.Select(d => (JsonNode)d)]) }) : null);
+    }
+
+    /// <summary>Rack'in içi: zincir eklendi mi, cihaz istenen zincire girdi mi? Pilot rack içinden tek parça silemez; rack'i kendisi açtıysa onunla kaldırır.</summary>
+    private async Task<(ActionOutcome, string, ActionUndo?)> RackedAsync(ActionStep s, JsonObject a, List<List<string>>? before, JsonObject reply)
+    {
+        var chain = s.Tool == "insert_rack_chain";
+        var now = before is null ? null : await _state.ChainsAsync(a, LiveGateway.I(a[chain ? "device_index" : "rack_index"]) ?? 0, CancellationToken.None).ConfigureAwait(false);
+        if (now is null) return (ActionOutcome.Accepted, L.T("action.accepted"), null);
+        if (chain) return now.Count == before!.Count + 1 ? (ActionOutcome.Verified, L.T("action.verified"), null) : (ActionOutcome.Mismatch, L.T("action.noChain"), null);
+        var at = LiveGateway.I(a["chain_index"]) ?? 0;
+        var (had, has) = (before!.ElementAtOrDefault(at), now.ElementAtOrDefault(at));
+        return had is not null && has is not null && has.Count == had.Count + 1 ? (ActionOutcome.Verified, L.F("action.devicesNow", string.Join(", ", has)), null) : (ActionOutcome.Mismatch, L.T("action.noNewDevice"), null);
+    }
+
     private Task<JsonObject> Write(string tool, JsonObject a) => live.CallAsync(tool, a, CallTimeout, CancellationToken.None);
 
     private async Task<string?> UndoOneAsync(ActionRecord r, Snapshot n, HashSet<string> gone, HashSet<string> kept, CancellationToken ct)
@@ -399,6 +481,45 @@ public sealed class ActionRunner(LiveGateway live, ActionJournal journal, LockBo
                 list.RemoveAt(di);
                 at.Remove("device_index");
                 return (await _state.DevicesAsync(at, CancellationToken.None).ConfigureAwait(false)).SequenceEqual(list) ? null : L.T("action.stillThere");
+            case UndoKind.Automation:
+                if ((await _state.DevicesAsync(a, ct).ConfigureAwait(false)).ElementAtOrDefault(LiveGateway.I(a["device_index"]) ?? 0) != (string?)d["device"]) return L.T("action.devicesChanged");
+                var drawn = await _state.EnvelopeAsync(a, ct).ConfigureAwait(false);
+                if (!drawn.Has || !ActionState.SameSamples(drawn.Samples, d["left"])) return L.T("action.automationChanged");
+                await Write("clear_automation", new(new[] { "track_index", "clip_index", "device_index", "parameter" }.Select(k => KeyValuePair.Create(k, a[k]?.DeepClone())))).ConfigureAwait(false);
+                return (await _state.EnvelopeAsync(a, CancellationToken.None).ConfigureAwait(false)).Has ? L.T("action.stillThere") : null;
+            case UndoKind.Routing:
+                if ((await _state.DevicesAsync(a, ct).ConfigureAwait(false)).ElementAtOrDefault(LiveGateway.I(a["device_index"]) ?? 0) != (string?)d["device"]) return L.T("action.devicesChanged");
+                var (was, mineNow) = ((JsonArray)d["old"]!, (JsonArray)d["left"]!);
+                var way = await _state.RoutingAsync(a, ct).ConfigureAwait(false);
+                if (way.Type != (string?)mineNow[0] || way.Channel != (string?)mineNow[1]) return L.F("undo.changedSince", $"{way.Type}, {way.Channel}");
+                // Kaynak değişince Live kanalı kendiliğinden seçer; bu yüzden önce kaynak, sonra gerekiyorsa kanal yazılır.
+                foreach (var (field, i) in new[] { ("input_routing_type", 0), ("input_routing_channel", 1) })
+                {
+                    if ((string?)was[i] is not { } value || (i == 0 ? way.Type : way.Channel) == value) continue;
+                    await Write("set_device_routing", new() { ["track_index"] = index, ["device_index"] = a["device_index"]?.DeepClone(), ["field"] = field, ["display_name"] = value }).ConfigureAwait(false);
+                    way = await _state.RoutingAsync(a, CancellationToken.None).ConfigureAwait(false);
+                }
+                return way.Type == (string?)was[0] && way.Channel == (string?)was[1] ? null : L.F("undo.failed", L.T("action.valuesDiffer"));
+            case UndoKind.Move:
+                var box = new JsonObject { ["track_index"] = index ?? LiveGateway.I(d["track"]), ["track_type"] = (string?)d["type"] };
+                var chain = await _state.DevicesAsync(box, ct).ConfigureAwait(false);
+                if (!chain.SequenceEqual(((JsonArray)d["left"]!).Select(x => (string)x!))) return L.T("action.devicesChanged");
+                var (fromAt, toAt) = (LiveGateway.I(d["from"])!.Value, LiveGateway.I(d["to"])!.Value);
+                await Write("move_device", new() { ["src_track_index"] = box["track_index"]?.DeepClone(), ["src_device_index"] = fromAt, ["dst_track_index"] = box["track_index"]?.DeepClone(), ["dst_device_index"] = toAt, ["src_track_type"] = (string?)d["type"], ["dst_track_type"] = (string?)d["type"] }).ConfigureAwait(false);
+                var moved = chain[fromAt];
+                chain.RemoveAt(fromAt);
+                chain.Insert(toAt, moved);
+                return (await _state.DevicesAsync(box, CancellationToken.None).ConfigureAwait(false)).SequenceEqual(chain) ? null : L.F("undo.failed", L.T("action.valuesDiffer"));
+            case UndoKind.Return:
+                // Pilot'un içine koydukları daha önce geri alınmıştır. Hâlâ cihaz varsa ya da bir kanal buraya ses gönderiyorsa return kullanıcınındır.
+                var ri = LiveGateway.I(d["index"])!.Value;
+                if (n.Returns.ElementAtOrDefault(ri) != (string?)d["name"]) return L.T("action.trackChanged");
+                var mineR = new JsonObject { ["track_index"] = ri, ["track_type"] = "return" };
+                if ((await _state.DevicesAsync(mineR, ct).ConfigureAwait(false)).Count > 0) return L.T("action.trackChanged");
+                foreach (var t in n.Tracks)
+                    if (((await live.ReadRawAsync("get_track_info", new() { ["track_index"] = t.Index }, ct).ConfigureAwait(false))["sends"] as JsonArray)?.ElementAtOrDefault(ri) is { } send && LiveGateway.D(send) > 1e-6) return L.T("action.trackChanged");
+                await Write("delete_track", mineR).ConfigureAwait(false);
+                return (await live.GetSnapshotAsync(CancellationToken.None).ConfigureAwait(false)).Returns.Count == n.Returns.Count - 1 ? null : L.T("action.stillThere");
             case UndoKind.Clip or UndoKind.Notes:
                 var slot = LiveGateway.I(d["slot"])!.Value;
                 if (await _state.ClipAsync(index!.Value, slot, ct).ConfigureAwait(false) is not { } clip) return L.T("action.noClip");
@@ -437,7 +558,7 @@ public sealed class ActionRunner(LiveGateway live, ActionJournal journal, LockBo
 
     private static JsonObject Restore(string tool, JsonObject a, JsonObject old)
     {
-        var r = new JsonObject(a.Where(x => x.Key is "track_index" or "track_type" or "clip_index" or "device_index" or "chain_index" or "chain_device_index").Select(x => KeyValuePair.Create(x.Key, x.Value?.DeepClone())));
+        var r = new JsonObject(a.Where(x => x.Key is "track_index" or "track_type" or "clip_index" or "device_index" or "chain_index" or "chain_device_index" or "note").Select(x => KeyValuePair.Create(x.Key, x.Value?.DeepClone())));
         if (tool == "set_device_parameter") { r["values"] = old.DeepClone(); return r; }
         foreach (var (k, v) in old)
             if (k.StartsWith("sends.", StringComparison.Ordinal)) { r["sends"] ??= new JsonObject(); r["sends"]![k[6..]] = v?.DeepClone(); }

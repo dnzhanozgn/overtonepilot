@@ -19,6 +19,11 @@ public sealed class FakeDevice(string name, params FakeParameter[] parameters)
 {
     public string Name = name;
     public List<FakeParameter> Parameters = [.. parameters];
+    /// <summary>Yan zincir girişi; null ise cihazın girişi yoktur.</summary>
+    public (string Type, string Channel)? Input;
+    /// <summary>Rack zincirleri; null ise cihaz rack değildir.</summary>
+    public List<(string Name, List<FakeDevice> Devices)>? Chains;
+    public List<(int Note, string Name, bool Mute)> Pads = [];
 }
 
 public sealed class FakeClip(string name, double length)
@@ -27,6 +32,7 @@ public sealed class FakeClip(string name, double length)
     public double Length = length;
     public JsonArray Notes = [];
     public bool Warping = true;
+    public Dictionary<string, List<(double Time, double Value)>> Envelopes = [];
 }
 
 public sealed class FakeTrack(int id, string name, params FakeDevice[] devices)
@@ -41,6 +47,8 @@ public sealed class FakeTrack(int id, string name, params FakeDevice[] devices)
     public Dictionary<int, FakeClip> Slots = [];
     public string Type = "audio";
     public bool IsGroup;
+    public string OutputType = "Master", OutputChannel = "Track In";
+    public int Monitoring = 1;
 }
 
 /// <summary>Bir yazma çağrısının sonucunu bozar. Applied, hatanın yazmadan önce mi sonra mı geldiğini söyler.</summary>
@@ -60,6 +68,7 @@ public sealed class FakeLive : IToolClient
     public List<string> Capabilities = ["stable_track_guards", "operation_receipts", "recording_sample_bounds", "confirmed_transport"];
     public List<FakeTrack> Tracks;
     public FakeTrack Master = new(0, "Master");
+    public List<FakeTrack> Returns = [new(900, "A-Reverb")];
     private int _nextId = 100;
     public List<(string Name, double Time)> Locators = [];
     public List<(string Tool, JsonObject Args)> Calls = [];
@@ -133,6 +142,40 @@ public sealed class FakeLive : IToolClient
         int S() => (int)a["clip_index"]!;
         switch (tool)
         {
+            case "create_track" when (string?)a["kind"] == "return":
+                Returns.Add(new(_nextId++, $"{(char)('A' + Returns.Count)}-{(string?)a["name"] ?? "Return"}"));
+                foreach (var each in Tracks) each.Sends = [.. each.Sends, 0];
+                return null;
+            case "delete_track" when (string?)a["track_type"] == "return":
+                var gone = (int)a["track_index"]!;
+                Returns.RemoveAt(gone);
+                foreach (var each in Tracks) each.Sends = [.. each.Sends.Where((_, i) => i != gone)];
+                return null;
+            case "insert_rack_chain": t.Devices[(int)a["device_index"]!].Chains!.Add(((string?)a["name"] ?? "Chain", [])); return null;
+            case "insert_device" when a["rack_index"] is { } rackAt:
+                t.Devices[(int)rackAt!].Chains![(int)a["chain_index"]!].Devices.Add(new((string)a["device_name"]!));
+                return null;
+            case "move_device":
+                var (src, dst) = (On(a, "src_"), On(a, "dst_"));
+                var moved = src.Devices[(int)a["src_device_index"]!];
+                src.Devices.Remove(moved);
+                var to = (int?)a["dst_device_index"] ?? -1;
+                dst.Devices.Insert(to < 0 ? dst.Devices.Count : to, moved);
+                return null;
+            case "set_device_routing":
+                var routed = t.Devices[(int)a["device_index"]!];
+                // Gerçek Live gibi: kaynak değişince kanal kendiliğinden ilk seçeneğe döner.
+                routed.Input = (string?)a["field"] == "input_routing_type" ? ((string)a["display_name"]!, "Pre FX") : (routed.Input!.Value.Type, (string)a["display_name"]!);
+                return null;
+            case "write_automation":
+                t.Slots[S()].Envelopes[$"{a["device_index"]}:{a["parameter"]}"] = [.. ((JsonArray)a["points"]!).Select(x => (N(x!["time"]), N(x["value"])))];
+                return null;
+            case "clear_automation": t.Slots[S()].Envelopes.Remove($"{a["device_index"]}:{a["parameter"]}"); return null;
+            case "set_drum_pad":
+                var pads = t.Devices[(int)a["device_index"]!].Pads;
+                var hit = pads.FindIndex(x => x.Note == (int)a["note"]!);
+                pads[hit] = (pads[hit].Note, (string?)a["name"] ?? pads[hit].Name, (bool?)a["mute"] ?? pads[hit].Mute);
+                return null;
             case "create_track":
                 var made = new FakeTrack(_nextId++, (string?)a["name"] ?? "MIDI") { Volume = 0.85 };
                 var at = (int?)a["index"] ?? -1;
@@ -142,7 +185,8 @@ public sealed class FakeLive : IToolClient
             case "delete_device": t.Devices.RemoveAt((int)a["device_index"]!); return null;
             case "insert_device":
                 var spot = (int?)a["device_index"] ?? -1;
-                t.Devices.Insert(spot < 0 ? t.Devices.Count : spot, new((string)a["device_name"]!, new FakeParameter("Device On", 1, 0, 1), new FakeParameter("Ceiling", 0, -24, 0, v => FormattableString.Invariant($"{v:0.00} dB"))));
+                t.Devices.Insert(spot < 0 ? t.Devices.Count : spot, new((string)a["device_name"]!, new FakeParameter("Device On", 1, 0, 1), new FakeParameter("Ceiling", 0, -24, 0, v => FormattableString.Invariant($"{v:0.00} dB")))
+                { Chains = ((string)a["device_name"]!).EndsWith("Rack") ? [] : null, Input = (string)a["device_name"]! == "Compressor" ? ("No Input", "") : null });
                 return null;
             case "load_browser_item" when BrowserForgets && !Calls.TakeLast(12).Any(c => ((string)a["uri"]!).Contains("#Dynamics:") // Gerçek Live 11'de arama alt klasöre inmez.
                 ? c.Tool == "browse_library" && (string?)c.Args["path"] == "audio_effects/Dynamics"
@@ -203,6 +247,8 @@ public sealed class FakeLive : IToolClient
         if (a["pan"] is { } q) t.Pan = N(q);
         if (a["mute"] is { } m) t.Mute = (bool)m;
         if (a["arm"] is { } arm) t.Arm = (bool)arm;
+        if (a["monitoring"] is { } listen) t.Monitoring = (int)listen;
+        if (a["output_routing_type"] is { } way) t.OutputType = (string)way!;
         if (a["sends"] is JsonObject s) foreach (var (k, x) in s) t.Sends[int.Parse(k)] = N(x);
         return null;
     }
@@ -210,7 +256,11 @@ public sealed class FakeLive : IToolClient
     private static double N(JsonNode? n) => LiveGateway.D(n)!.Value;
     public string Id(FakeTrack t) => $"{Scope}:{t.Id}";
 
-    private FakeTrack On(JsonObject a) => (string?)a["track_type"] != "master" && a["track_index"] is { } i ? Tracks[(int)i!] : Master;
+    private FakeTrack On(JsonObject a, string side = "") => (string?)a[side + "track_type"] != "master" && a[side + "track_index"] is { } i ? ((string?)a[side + "track_type"] == "return" ? Returns : Tracks)[(int)i!] : Master;
+
+    /// <summary>Live'ın yönlendirme menülerindeki adlar; kanallar sıra numarasıyla yazılır.</summary>
+    private IEnumerable<string> Routable => Tracks.Select((t, i) => $"{i + 1}-{t.Name}");
+    private static JsonArray Names(IEnumerable<string> names) => new([.. names.Select(n => (JsonNode)new JsonObject { ["display_name"] = n })]);
 
     private JsonObject Read(string tool, JsonObject a)
     {
@@ -233,7 +283,7 @@ public sealed class FakeLive : IToolClient
             case "get_session_snapshot":
                 return new()
                 {
-                    ["snapshot_scope"] = Scope, ["return_tracks"] = new JsonArray("A-Reverb"),
+                    ["snapshot_scope"] = Scope, ["return_tracks"] = new JsonArray([.. Returns.Select(x => (JsonNode)x.Name)]),
                     ["tracks"] = new JsonArray([.. Tracks.Select((t, i) => new JsonObject
                     {
                         ["index"] = i, ["id"] = Id(t), ["name"] = t.Name, ["type"] = t.Type, ["muted"] = t.Mute, ["soloed"] = false, ["armed"] = t.Arm, ["volume"] = Math.Round(t.Volume, 3),
@@ -244,6 +294,11 @@ public sealed class FakeLive : IToolClient
                 var x = Track();
                 return new()
                 {
+                    ["routing"] = (bool?)a["include_routing"] != true ? null : new JsonObject
+                    {
+                        ["monitoring"] = x.Monitoring, ["output_routing_type"] = new JsonObject { ["display_name"] = x.OutputType }, ["output_routing_channel"] = new JsonObject { ["display_name"] = x.OutputChannel },
+                        ["available_output_routing_types"] = Names(["Master", "Sends Only", .. Routable]), ["available_output_routing_channels"] = Names(["Track In"]),
+                    },
                     ["name"] = x.Name, ["volume"] = x.Volume, ["panning"] = x.Pan, ["mute"] = x.Mute, ["arm"] = x.Arm, ["is_frozen"] = x.Frozen, ["group"] = new JsonObject { ["is_foldable"] = x.IsGroup }, ["sends"] = new JsonArray([.. x.Sends.Select(s => (JsonNode)s)]),
                     ["clip_slots"] = new JsonArray([.. x.Slots.Keys.Order().Select(k => new JsonObject { ["index"] = k })]),
                     ["devices"] = new JsonArray([.. x.Devices.Select((d, i) => new JsonObject { ["index"] = i, ["name"] = d.Name, ["class_name"] = d.Name, ["type"] = "audio_effect" })]),
@@ -258,6 +313,28 @@ public sealed class FakeLive : IToolClient
                         ["index"] = q.i, ["name"] = q.p.Name, ["value"] = q.p.Value, ["min"] = q.p.Min, ["max"] = q.p.Max, ["is_quantized"] = q.p.Quantized, ["is_enabled"] = q.p.Enabled, ["automation_state"] = q.p.Automation,
                         ["display"] = q.p.Show(q.p.Value), ["display_min"] = q.p.Show(q.p.Min), ["display_max"] = q.p.Show(q.p.Max),
                     })]),
+                };
+            case "get_device_routing":
+                var side = Track().Devices[(int)a["device_index"]!].Input ?? throw new InvalidOperationException("giriş yok");
+                return new()
+                {
+                    ["input_routing_type"] = side.Type, ["input_routing_channel"] = side.Channel, ["available_input_routing_types"] = new JsonArray(["No Input", .. Routable.Select(n => (JsonNode)n)]),
+                    ["available_input_routing_channels"] = side.Type == "No Input" ? [] : new JsonArray("Pre FX", "Post FX", "Post Mixer"),
+                };
+            case "get_rack_info":
+                var rack = Track().Devices[(int)a["device_index"]!];
+                return new()
+                {
+                    ["chains"] = new JsonArray([.. (rack.Chains ?? []).Select((c, i) => new JsonObject { ["chain_index"] = i, ["name"] = c.Name, ["devices"] = new JsonArray([.. c.Devices.Select(d => new JsonObject { ["name"] = d.Name })]) })]),
+                    ["pads"] = new JsonArray([.. rack.Pads.Select(q => new JsonObject { ["note"] = q.Note, ["name"] = q.Name, ["mute"] = q.Mute })]),
+                };
+            case "read_automation":
+                var line = Clip().Envelopes.GetValueOrDefault($"{a["device_index"]}:{a["parameter"]}");
+                var about = Track().Devices[(int)a["device_index"]!].Parameters.First(q => q.Name == (string)a["parameter"]!);
+                return new()
+                {
+                    ["has_envelope"] = line is not null, ["min"] = about.Min, ["max"] = about.Max,
+                    ["samples"] = line is null ? [] : new JsonArray([.. ((JsonArray)a["times"]!).Select(at => new JsonObject { ["time"] = N(at), ["value"] = line.Where(q => q.Time <= N(at)).Select(q => q.Value).DefaultIfEmpty(about.Value).Last() })]),
                 };
             case "get_clip_info":
                 var info = Clip();

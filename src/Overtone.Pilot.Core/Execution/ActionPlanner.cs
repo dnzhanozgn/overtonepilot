@@ -32,12 +32,18 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
         public bool LineKnown;
     }
 
+    // Planın kendi açtığı return'ler, eklediği rack'ler ve dokunduğu yan zincirlerle otomasyonlar. Plan kurulurken sıfırlanır.
+    private int _returns, _oldReturns;
+    private readonly HashSet<string> _racks = [], _routed = [], _envelopes = [];
+
     public async Task<(IReadOnlyList<ActionStep> Steps, IReadOnlyList<StepIssue> Issues)> BuildAsync(IReadOnlyList<DraftAction> drafts, SessionInfo session, Snapshot snapshot, CancellationToken ct)
     {
         var tracks = snapshot.Tracks.Select(t => new Track { Live = t.Index, Id = t.Id, Name = snapshot.DisplayName(t), Type = t.Type }).ToList();
         var masterChanged = new Dictionary<string, List<string>?>();
         var steps = new List<ActionStep>();
         var issues = new List<StepIssue>();
+        _returns = _oldReturns = snapshot.Returns.Count;
+        _racks.Clear(); _routed.Clear(); _envelopes.Clear();
         if (drafts.Count > Limit) return ([], [new("", L.F("action.tooMany", drafts.Count, Limit))]);
         foreach (var (d, n) in drafts.Select((d, i) => (d, i + 1)))
         {
@@ -83,13 +89,17 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
             if (tracks[i].Id is { } id && locks.IsLocked(id)) throw new Rejected($"{tracks[i].Name}: {L.T("plan.locked")}");
             targets.Add(tracks[i]);
         }
+        foreach (var k in (a["sends"] as JsonObject ?? []).Select(x => x.Key))
+            if (int.TryParse(k, out var send) && send >= _returns) throw new Rejected(L.F("action.noReturn", (char)('A' + send)));
         if (ActionCatalog.TouchesAll(d.Tool) && locks.All.Count > 0) throw new Rejected(L.T("action.lockedScene"));
 
         var type = (string?)a["track_type"] ?? "track";
         var container = type == "track" ? null : type == "master" ? "master" : $"return {LiveGateway.I(a["track_index"]) ?? 0}";
         var where = container is null ? string.Join(" → ", targets.Select(t => t.Name)) : type == "master" ? "Master" : L.F("action.return", (char)('A' + (LiveGateway.I(a["track_index"]) ?? 0)));
         var first = targets.FirstOrDefault();
-        var known = container is not null || first?.Live is not null;
+        // Bu planın açacağı return henüz okunamaz.
+        var known = container is not null ? type == "master" || (LiveGateway.I(a["track_index"]) ?? 0) < _oldReturns : first?.Live is not null;
+        if (type == "return" && (LiveGateway.I(a["track_index"]) ?? 0) >= _returns) throw new Rejected(L.F("action.noReturn", (char)('A' + (LiveGateway.I(a["track_index"]) ?? 0))));
         bool reversible = kind is ActionKind.Passing or ActionKind.AddsTracks or ActionKind.AddsDevice;
         string? warning = null, device = null, change = null;
         Dictionary<string, ActionCell>? before = null;
@@ -98,20 +108,32 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
         JsonObject Now() { var c = (JsonObject)a.DeepClone(); if (first?.Live is { } l && c["track_index"] is not null) c["track_index"] = l; return c; }
         var devicesChanged = container is null ? first?.DevicesChanged == true : otherChanged.ContainsKey(container);
 
-        if (LiveGateway.I(a["device_index"]) is { } di && d.Tool is not ("load_browser_item" or "insert_device") && known && !devicesChanged)
+        // Rack içine eklenen cihazda denetlenecek olan rack'tir; device_index orada zincirdeki yerdir.
+        var into0 = d.Tool == "insert_device" && a["rack_index"] is not null;
+        var spot = d.Tool is "load_browser_item" or "insert_device" ? into0 ? LiveGateway.I(a["rack_index"]) : null : LiveGateway.I(a["device_index"]);
+        if (spot is { } di && known && !devicesChanged)
         {
             var list = await _state.DevicesAsync(Now(), ct).ConfigureAwait(false);
             if (di >= list.Count) throw new Rejected(L.F("action.noDevice", where, di + 1));
             device = list[di];
         }
         // Planın kendi yüklediği cihaz: adı buradan bilinir, uygulamada yazmadan önce o sırada durduğu denetlenir.
-        else if (LiveGateway.I(a["device_index"]) is { } ni && devicesChanged) device = (container is null ? first!.Chain : otherChanged[container])?.ElementAtOrDefault(ni);
+        else if (spot is { } ni && devicesChanged) device = (container is null ? first!.Chain : otherChanged[container])?.ElementAtOrDefault(ni);
 
         // Grup silinince ya da çoğaltılınca içindekiler de silinir veya çoğalır; kilitler ve sonraki dizinler bunu göremez.
         if (d.Tool is "delete_track" or "duplicate_track" && container is null && first?.Live is { } gi)
         {
             var g = await live.ReadRawAsync("get_track_info", new() { ["track_index"] = gi, ["include_group"] = true }, ct).ConfigureAwait(false);
             if (LiveGateway.B(g["is_foldable"]) || LiveGateway.B(g["group"]?["is_foldable"])) throw new Rejected(L.F("action.group", where));
+        }
+
+        string Rack() => $"{container ?? $"{tracks.IndexOf(first!)}"}:{device}";
+        if (d.Tool == "set_track_settings" && container is null && known)
+        {
+            var routes = Now();
+            // Kaynak ya da hedef bu planın açacağı kanalsa adı yazmadan hemen önce eşlenir.
+            if (await _state.MatchRoutesAsync(routes, ct).ConfigureAwait(false) is { } unmatched && !tracks.Any(t => t.Live is null && ActionCatalog.Pick([t.Name], unmatched.Name) is not null)) throw new Rejected(Options(unmatched.Name, unmatched.Options));
+            foreach (var k in ActionState.Routes) if (routes[k] is { } way) a[k] = way.DeepClone();
         }
 
         switch (kind)
@@ -123,7 +145,8 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
                     if (problem is not null) throw new Rejected(problem);
                     before = cells;
                     var wanted = ActionState.Wanted(d.Tool, a);
-                    reversible = wanted.Keys.All(cells.ContainsKey);
+                    // Bu planın açtığı return'e giden send henüz yoktur; yazmadan hemen önce okunur ve geri alınabilir.
+                    reversible = wanted.Keys.All(k => cells.ContainsKey(k) || k.StartsWith("sends.", StringComparison.Ordinal) && int.Parse(k[6..]) >= _oldReturns);
                     change = string.Join(", ", wanted.Select(w => cells.TryGetValue(w.Key, out var c) ? $"{Label(c.Label)}: {ActionState.Show(c)} → {ActionState.Show(w.Value)}" : $"{Label(w.Key)}: {ActionState.Show(w.Value)}"));
                 }
                 // Bu planın eklediği kanal veya cihazın ayarı; eski değer uygulama sırasında okunur, kanal ya da cihazla birlikte geri alınır.
@@ -131,7 +154,8 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
                 break;
             case ActionKind.AddsTracks:
                 var at = d.Tool == "duplicate_track" ? (LiveGateway.I(a["track_index"]) ?? 0) + 1 : LiveGateway.I(a["index"]) is >= 0 and var x ? Math.Min(x, tracks.Count) : tracks.Count;
-                if (d.Tool == "create_track" && (string?)a["kind"] is "return" or "take_lane") { reversible = false; break; }
+                if (d.Tool == "create_track" && (string?)a["kind"] == "return") { otherChanged[$"return {_returns++}"] = []; break; }
+                if (d.Tool == "create_track" && (string?)a["kind"] == "take_lane") { reversible = false; break; }
                 var names = d.Tool switch
                 {
                     "duplicate_track" => [first!.Name],
@@ -144,6 +168,70 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
                 // setup_session ve apply_recipe kanalları sona ekler ve tempoyu da değiştirir.
                 tracks.InsertRange(d.Tool is "setup_session" or "apply_recipe" ? tracks.Count : at, names.Select(n => new Track { Name = n, Type = d.Tool == "create_track" ? LiveGateway.S(a["kind"]) : d.Tool == "duplicate_track" ? first!.Type : null, DevicesChanged = true, Chain = d.Tool == "create_track" ? [] : null, LineKnown = true, Line = copied is null ? null : [.. copied], NewSlots = [.. d.Tool == "apply_recipe" ? [0] : Array.Empty<int>()] }));
                 if (d.Tool is "setup_session" or "apply_recipe") warning = L.T("action.changesTempo");
+                break;
+            case ActionKind.AddsDevice when into0:
+                // Kanalın zinciri değişmez, yalnız rack'in içi dolar. Rack bu planınsa onunla birlikte kalkar.
+                reversible = _racks.Contains(Rack());
+                break;
+            case ActionKind.Automation:
+                var spotKey = $"{tracks.IndexOf(first!)}:{LiveGateway.I(a["clip_index"])}:{LiveGateway.I(a["device_index"])}:{a["parameter"]}";
+                if (!_envelopes.Add(spotKey)) throw new Rejected(L.F("action.automationTwice", a["parameter"]));
+                reversible = d.Tool == "write_automation";
+                if (known && !devicesChanged && !first!.NewSlots.Contains(LiveGateway.I(a["clip_index"]) ?? -1))
+                {
+                    if (await _state.ClipAsync(first.Live!.Value, LiveGateway.I(a["clip_index"]) ?? 0, ct).ConfigureAwait(false) is null) throw new Rejected(L.T("action.emptySlot"));
+                    var env = await _state.EnvelopeAsync(Now(), ct).ConfigureAwait(false);
+                    if (!reversible && !env.Has) throw new Rejected(L.F("action.noAutomation", a["parameter"]));
+                    if (reversible && env is { Min: { } low, Max: { } high } && (a["points"] as JsonArray ?? []).Any(p => LiveGateway.D(p?["value"]) is { } v && (v < low - 1e-6 || v > high + 1e-6))) throw new Rejected(L.F("action.paramRange", a["parameter"], low, high));
+                    if (env.Has) (reversible, warning) = (false, L.F("action.replacesAutomation", a["parameter"]));
+                }
+                break;
+            case ActionKind.Routing:
+                reversible = true;
+                if (known && !devicesChanged)
+                {
+                    var way = await _state.RoutingAsync(Now(), ct).ConfigureAwait(false);
+                    var (isType, ask) = ((string?)a["field"] == "input_routing_type", LiveGateway.S(a["display_name"]) ?? "");
+                    var fresh = !_routed.Contains(Rack());
+                    // Kanal seçenekleri kaynağa bağlıdır; kaynak bu planda değiştiyse ad yazmadan hemen önce eşlenir.
+                    if (isType || fresh)
+                    {
+                        var options = isType ? way.Types : way.Channels;
+                        if (ActionCatalog.Pick(options, ask) is { } name) a["display_name"] = ask = name;
+                        else if (!isType || !tracks.Any(t => t.Live is null && ActionCatalog.Pick([t.Name], ask) is not null)) throw new Rejected(Options(ask, options));
+                    }
+                    if (fresh) before = new() { ["type"] = new(way.Type, null, "type"), ["channel"] = new(way.Channel, null, "channel") };
+                    reversible = way.Type is not null;
+                    change = $"{device}, {L.T(isType ? "action.sidechainFrom" : "action.sidechainPoint")}: {(fresh ? (isType ? way.Type : way.Channel) + " → " : "")}{ask}";
+                }
+                _routed.Add(Rack());
+                break;
+            case ActionKind.Moves:
+                var (srcType, dstType) = (LiveGateway.S(a["src_track_type"]) ?? "track", LiveGateway.S(a["dst_track_type"]) ?? "track");
+                var (src, dst) = (srcType == "master" ? 0 : LiveGateway.I(a["src_track_index"]) ?? 0, dstType == "master" ? 0 : LiveGateway.I(a["dst_track_index"]) ?? 0);
+                string Box(string t, int i) => t == "master" ? "master" : $"return {i}";
+                async Task<List<string>?> ChainAsync(string t, int i)
+                {
+                    if (t == "track" ? tracks[i].DevicesChanged : otherChanged.ContainsKey(Box(t, i))) return t == "track" ? tracks[i].Chain : otherChanged[Box(t, i)];
+                    return await _state.DevicesAsync(new() { ["track_index"] = t == "track" ? tracks[i].Live : i, ["track_type"] = t }, ct).ConfigureAwait(false);
+                }
+                void Leave(string t, int i, List<string>? c) { if (t == "track") (tracks[i].DevicesChanged, tracks[i].Chain) = (true, c); else otherChanged[Box(t, i)] = c; }
+                var (out0, in0) = (await ChainAsync(srcType, src).ConfigureAwait(false), await ChainAsync(dstType, dst).ConfigureAwait(false));
+                var (at0, to0) = (LiveGateway.I(a["src_device_index"]) ?? 0, LiveGateway.I(a["dst_device_index"]) ?? -1);
+                string Place(string t, int i) => t == "track" ? tracks[i].Name : t == "master" ? "Master" : L.F("action.return", (char)('A' + i));
+                if (out0 is not null && at0 >= out0.Count) throw new Rejected(L.F("action.noDevice", Place(srcType, src), at0 + 1));
+                device = out0?[at0];
+                var same = srcType == dstType && src == dst;
+                // Başka kanala taşınan cihaz kendiliğinden geri dönmez; aynı zincirde yer değiştirmek geri alınır.
+                reversible = same;
+                if (out0 is not null && in0 is not null && to0 <= in0.Count - (same ? 1 : 0))
+                {
+                    var rest = out0.Where((_, i) => i != at0).ToList();
+                    if (same) in0 = rest; else Leave(srcType, src, rest);
+                    Leave(dstType, dst, [.. in0.Take(to0 < 0 ? in0.Count : to0), device!, .. in0.Skip(to0 < 0 ? in0.Count : to0)]);
+                }
+                else { Leave(srcType, src, null); Leave(dstType, dst, null); }
+                change = $"{device ?? "?"}: {Place(srcType, src)} {at0 + 1} → {(same ? "" : Place(dstType, dst) + " ")}{(to0 < 0 ? L.T("action.chainEnd") : $"{to0 + 1}")}";
                 break;
             case ActionKind.AddsDevice:
                 // Ses dosyası ses kanalında cihaz olmaz: Live onu bir yuvaya klip diye koyabilir ve Pilot bunu geri alamaz.
@@ -163,11 +251,16 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
                 {
                     // Adıyla eklenen yerleşik cihaz da aynı kurala uyar; sonraki adım onu adıyla denetleyebilsin.
                     var place = LiveGateway.I(a["device_index"]) ?? -1;
-                    var into = a["rack_index"] is null && (await devices.GetAsync(ct).ConfigureAwait(false)).TryGetValue(LiveGateway.S(a["device_name"])!.Trim(), out var built) && (chain?.Count == 0 || built.Root == "audio_effects") ? built.Name : null;
+                    var asked = LiveGateway.S(a["device_name"])!.Trim();
+                    var into = (await devices.GetAsync(ct).ConfigureAwait(false)).TryGetValue(asked, out var built) ? chain?.Count == 0 || built.Root == "audio_effects" ? built.Name : null
+                        // Boş ses rack'ini tarayıcı her sürümde cihaz olarak listelemez; adı bellidir.
+                        : asked.Equals("Audio Effect Rack", StringComparison.OrdinalIgnoreCase) ? "Audio Effect Rack" : null;
                     if (chain is not null && into is not null && place <= chain.Count) chain = [.. chain.Take(place < 0 ? chain.Count : place), into, .. chain.Skip(place < 0 ? chain.Count : place)]; else chain = null;
                 }
                 else if (chain is not null && native && (chain.Count == 0 || LiveGateway.S(a["uri"])!.Contains("AudioFx", StringComparison.OrdinalIgnoreCase))) chain = [.. chain, labels["uri"]]; else chain = null;
                 if (container is null) (first!.DevicesChanged, first.Chain) = (true, chain); else otherChanged[container] = chain;
+                // Adı zincirde tek olan yeni rack, sonraki adımlarda adıyla tanınır.
+                if (LiveGateway.S(a["device_name"]) is { } rack && rack.EndsWith("Rack", StringComparison.OrdinalIgnoreCase) && chain?.Where(x => x.Equals(rack.Trim(), StringComparison.OrdinalIgnoreCase)).ToList() is [var one]) _racks.Add($"{container ?? $"{tracks.IndexOf(first!)}"}:{one}");
                 break;
             case ActionKind.WritesClip:
                 if (ActionCatalog.Slot(d.Tool, a) is not { } slot) throw new Rejected(L.T("action.noSlot"));
@@ -195,6 +288,8 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
                     (length, source) = (length ?? LiveGateway.D(clip0["length"]), LiveGateway.S(clip0["name"]) ?? "");
                 }
                 // Uzunluğu henüz bilinmeyen klip için denetim uygulama sırasında yapılır.
+                // Live, klipteki otomasyonu kanalın Arrangement otomasyonuna yazar; klip geri alınsa da o çizgi kalabilir.
+                if (first.Live is not null && _envelopes.Any(e => e.StartsWith($"{tracks.IndexOf(first)}:{from}:", StringComparison.Ordinal))) warning = L.T("action.leavesAutomation");
                 var end = start + (length ?? 1e-3);
                 var hit = (line ?? []).Where(c => c.Start < end - 1e-6 && c.End > start + 1e-6).ToList();
                 if (hit.Count > 0) (reversible, warning) = (false, L.F("action.overwrites", string.Join(", ", hit.Select(h => $"{Clean(h.Name)} ({BarMath.Describe(h.Start, h.End, session.BeatsPerBar)})"))));
@@ -217,13 +312,16 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
                     // Kanalı bu plan açtıysa klip Pilot'un kopyasıdır; kanal geri alınınca birlikte gider.
                     reversible = first.Live is null;
                 }
-                if (d.Tool is "delete_device" or "move_device") { foreach (var t in targets) (t.DevicesChanged, t.Chain) = (true, null); if (container is not null) otherChanged[container] = null; }
+                if (d.Tool == "insert_rack_chain") reversible = _racks.Contains(Rack());
+                if (d.Tool == "delete_device") { foreach (var t in targets) (t.DevicesChanged, t.Chain) = (true, null); if (container is not null) otherChanged[container] = null; }
                 break;
         }
 
         return new(Guid.NewGuid().ToString("N"), d.Tool, a, where.Length > 0 ? $"{Name(d.Tool)} · {where}" : Name(d.Tool), (change ?? Describe(d.Tool, a, labels, device, session)) + (noName is null ? "" : ", " + noName), d.Summary,
             [.. ActionCatalog.TrackIndexes(d.Tool, a).Select((i, n) => new ActionTrack(i, targets[n].Id))], reversible, warning, device, before) { Item = kind == ActionKind.AddsDevice ? labels.GetValueOrDefault("uri") ?? labels.GetValueOrDefault("rack_uri") : null };
     }
+
+    private static string Options(string wanted, List<string> options) => L.F("action.noRoute", wanted, options.Count == 0 ? "–" : string.Join(", ", options.Take(40)));
 
     /// <summary>Yalnız Pilot'un doldurduğu alanlar; model yazsa da dikkate alınmaz.</summary>
     private IEnumerable<string> Private(string tool) => live.Tools.TryGetValue(tool, out var t) ? (t.InputSchema["properties"] as JsonObject ?? []).Where(p => p.Value?["x-pilot"] is not null).Select(p => p.Key) : [];
@@ -238,13 +336,13 @@ public sealed partial class ActionPlanner(LiveGateway live, LockBook locks, Hand
         if (device is not null) parts.Add(device);
         foreach (var (k, v) in a)
         {
-            if (v is null || k is "track_index" or "track_type" || k == "device_index" && device is not null) continue;
+            if (v is null || k is "track_index" or "track_type" || device is not null && k == (a["rack_index"] is null ? "device_index" : "rack_index")) continue;
             // -1 "sona ekle" demektir; sıra numarası gibi gösterilmez.
             if (k is "device_index" or "index" && LiveGateway.I(v) is < 0) continue;
             var text = labels.GetValueOrDefault(k) ?? k switch
             {
                 "destination_time" or "time" when tool is "duplicate_to_arrangement" or "create_locator" => L.F("action.atBar", BarMath.BeatToBar(LiveGateway.D(v) ?? 0, s.BeatsPerBar)),
-                "clip_index" or "dst_scene" or "scene_index" or "arrangement_clip_index" or "device_index" or "dest_clip_index" => $"{(LiveGateway.I(v) ?? 0) + 1}",
+                "clip_index" or "dst_scene" or "scene_index" or "arrangement_clip_index" or "device_index" or "dest_clip_index" or "rack_index" or "chain_index" or "chain_device_index" => $"{(LiveGateway.I(v) ?? 0) + 1}",
                 _ => ActionState.Show(v),
             };
             if (text.Length > 160) text = text[..160] + "…";

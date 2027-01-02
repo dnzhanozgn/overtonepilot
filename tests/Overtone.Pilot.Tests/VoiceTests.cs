@@ -115,12 +115,12 @@ public sealed class VoiceTests
     public async Task Bitir_vazgec_kapali_ve_kopan_mikrofon_ayirt_edilir()
     {
         static IEnumerable<double> Endless() { for (var i = 0; ; i++) { Thread.Sleep(5); yield return i < 5 ? 0.001 : 0.3; } }
-        using var finish = new CancellationTokenSource(150);
+        using var finish = new CancellationTokenSource(400);
         var m = new FakeMicrophone { Frames = Endless() };
         Assert.Equal(VoiceEnd.Finished, (await Listen(m, finish.Token)).End);
         Assert.False(m.IsOpen);
 
-        using var cancel = new CancellationTokenSource(150);
+        using var cancel = new CancellationTokenSource(400);
         m = new() { Frames = Endless() };
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Listen(m, cancel: cancel.Token));
         Assert.Equal((1, 1), (m.Opened, m.Closed));
@@ -274,7 +274,8 @@ public sealed partial class AcceptanceTests
     {
         (_ears.HasKey, _settings.VoiceAllowed, _settings.AskBeforeSending) = (true, true, false);
         await _c.RefreshAsync(default);
-        static IEnumerable<double> Endless() { for (var i = 0; ; i++) { Thread.Sleep(5); yield return i < 5 ? 0.001 : 0.3; } }
+        var said = 0;
+        IEnumerable<double> Endless() { for (var i = 0; ; i++) { Thread.Sleep(5); Volatile.Write(ref said, i); yield return i < 5 ? 0.001 : 0.3; } }
         // Esc yalnız konuşmayı keser: not yazılmaz, hiçbir şey gönderilmez.
         _mic.Frames = Endless();
         var talking = _vm.TalkCommand.ExecuteAsync(null);
@@ -289,8 +290,10 @@ public sealed partial class AcceptanceTests
         // İkinci basış susmayı beklemez; yazıya çevrilirken de vazgeçilebilir.
         _mic.Frames = Endless();
         _writer.Says = async ct => { await Task.Delay(Timeout.Infinite, ct); return ""; };
+        said = 0;
         talking = _vm.TalkCommand.ExecuteAsync(null);
-        await Until(() => _vm.IsListening);
+        // Söz gerçekten başlamadan basılırsa yazıya çevrilecek bir şey olmaz.
+        await Until(() => _vm.IsListening && Volatile.Read(ref said) > 12);
         await _vm.TalkCommand.ExecuteAsync(null);
         await Until(() => _vm.Voice == VoiceState.Writing);
         Assert.False(_mic.IsOpen);

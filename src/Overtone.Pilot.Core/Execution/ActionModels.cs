@@ -27,7 +27,7 @@ public sealed record ActionResult(ActionStep Step, ActionOutcome Outcome, string
     public bool Ok => Outcome is ActionOutcome.Verified or ActionOutcome.Accepted;
 }
 
-public enum UndoKind { Settings, Track, Device, Clip, Notes, Arrangement, Bridge }
+public enum UndoKind { Settings, Track, Device, Clip, Notes, Arrangement, Bridge, Return, Automation, Routing, Move }
 
 /// <summary>Geri almak için gereken eski durum ve Pilot'un bıraktığı son durum. İkincisi değiştiyse geri alınmaz.</summary>
 public sealed record ActionUndo(UndoKind Kind, JsonObject Data);
